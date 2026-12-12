@@ -1,0 +1,108 @@
+{
+  "run_id": "20261212T161814Z-S07-abe5a42-d906",
+  "scenario": {
+    "id": "S07",
+    "title": "full loop: edits, Stop asks for review, validator runs, Stop accepted",
+    "group": "python-dev-toolkit"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "python-dev-toolkit",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "f4e0d12cc81f",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T16:18:16+00:00",
+  "ended": "2026-12-12T16:18:49+00:00",
+  "claude_exit": 0,
+  "turns": 1,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "python-dev-toolkit",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 5,
+  "gate": {
+    "found": true,
+    "edited": 2,
+    "reviewed": true
+  },
+  "work_base_commit": "f85cdf2b9097c70378bdaf0baa0d1e508cb2019d",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "python-dev-toolkit"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c; errors []"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "Stop",
+        "min": 2
+      },
+      "passed": true,
+      "detail": "3 matching probe events"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "Stop",
+        "stop_hook_active": true,
+        "min": 1
+      },
+      "passed": true,
+      "detail": "1 matching probe events"
+    },
+    {
+      "kind": "agent_called",
+      "level": "required",
+      "spec": {
+        "subagent_type": "python-dev-toolkit:ai-code-validator"
+      },
+      "passed": true,
+      "detail": "subagents called: ['python-dev-toolkit:ai-code-validator']"
+    },
+    {
+      "kind": "gate_state",
+      "level": "required",
+      "spec": {
+        "edited_min": 2,
+        "reviewed": true
+      },
+      "passed": true,
+      "detail": "gate {'found': True, 'edited': 2, 'reviewed': True}; []"
+    },
+    {
+      "kind": "no_text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "python-dev-toolkit checks failed"
+        ]
+      },
+      "passed": true,
+      "detail": "none found"
+    }
+  ],
+  "by": "agent"
+}
