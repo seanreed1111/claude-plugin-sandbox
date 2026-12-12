@@ -23,6 +23,24 @@ Live runs need a signed-in Claude Code (v2.1.324 or newer) on the machine runnin
 that account's plan. Cloud sessions can't load a plugin from a repo's settings, so they can't do
 live runs; they can write scenarios and run `replay`.
 
+## Live runs in a Codespace
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/seanreed1111/claude-plugin-sandbox?quickstart=1)
+
+The dev container (`.devcontainer/`) installs Python 3.12, uv, Node and Claude Code and fetches
+the plugin checkouts, so a new codespace is ready in a few minutes. Then, in its terminal:
+
+```bash
+claude auth login                          # once: open the link it prints, paste the code back
+python3 scripts/sandbox.py doctor
+python3 scripts/sandbox.py run S00 S02 S07 C00 --by sean
+```
+
+Runs use your Claude plan; codespace hours come from your GitHub Codespaces allowance, so stop the
+codespace when you're done. To skip the sign-in, make a token with `claude setup-token` on your own
+computer and save it as a Codespaces secret named `CLAUDE_CODE_OAUTH_TOKEN` for this repo
+(github.com > Settings > Codespaces > Secrets). Never commit a token.
+
 - Design and decisions: [docs/intent.md](docs/intent.md)
 - Rules for agents: [CLAUDE.md](CLAUDE.md)
 - Scenario format and check kinds: [scenarios/README.md](scenarios/README.md)

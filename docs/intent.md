@@ -2,7 +2,7 @@
 
 **Status:** built 2026-12-12 in `github.com/seanreed1111/claude-plugin-sandbox` from this spec. Where the build settled a detail the first draft left open, this file was updated to match the code.
 **Covers:** the plugins in `github.com/seanreed1111/claude-plugins-for-python-devs` (marketplace `seanreed1111`), read at commit `d01b0a1`: `python-dev-toolkit` and `code-health`, and any plugin added there later.
-**Reader:** whoever builds the repo, and every agent that runs tests in it later. Each choice marked **(default)** is the author's pick; Sean's open questions are in [section 14](#14-open-questions-for-sean).
+**Reader:** whoever builds the repo, and every agent that runs tests in it later. Each choice marked **(default)** is the author's pick; Sean's decisions on the open questions are in [section 14](#14-decisions-sean-2026-12-12).
 
 ## Table of contents
 
@@ -19,7 +19,7 @@
 11. [Branches, keeping main in step, and CI](#11-branches-keeping-main-in-step-and-ci)
 12. [CLAUDE.md, exact content](#12-claudemd-exact-content)
 13. [Never commit, and security settings](#13-never-commit-and-security-settings)
-14. [Open questions for Sean](#14-open-questions-for-sean)
+14. [Decisions (Sean, 2026-12-12)](#14-decisions-sean-2026-12-12)
 15. [Build order and first-run checks](#15-build-order-and-first-run-checks)
 16. [Sources](#16-sources)
 
@@ -92,6 +92,7 @@ claude-plugin-sandbox/
 ├── CLAUDE.md                    # rules for agents working in this repo (section 12)
 ├── docs/intent.md               # this file
 ├── .claude/settings.json        # for agents maintaining the repo (section 6.1)
+├── .devcontainer/               # Codespace for live runs: devcontainer.json, post-create.sh (section 14)
 ├── .gitignore
 ├── ruff.toml                    # ruff settings for scripts/ (project/ has its own)
 ├── targets.toml                 # which plugin repo/ref/path each plugin name means (section 7)
@@ -499,6 +500,8 @@ Full design: docs/intent.md.
 - Replay (no model, works anywhere, CI runs it): `python3 scripts/sandbox.py replay`
 - Live (needs a signed-in `claude` on this machine): `python3 scripts/sandbox.py doctor`, then
   `python3 scripts/sandbox.py run S02 S07 --by agent`
+- Live runs work on Sean's computer or in a GitHub Codespace built from .devcontainer/ (Sean signs
+  it in). Model: claude's default unless the task says `--model`.
 - A plugin branch or commit: add `--plugin-ref <branch>` or `--plugin-sha <sha>`. No sandbox branch needed.
 - A local plugin checkout with uncommitted changes: `--plugin-repo-dir <path>` (results say `dirty`).
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
@@ -553,17 +556,27 @@ Sean's standing rule for every new repo, done at build time:
 
 From cloud sessions these settings paths have returned 403 before, so the builder tries once and, if refused, adds a task on Sean's list naming this repo and both settings. No branch protection.
 
-## 14. Open questions for Sean
+## 14. Decisions (Sean, 2026-12-12)
 
-1. **Where live runs happen.** The docs rule out cloud sessions loading the plugin from repo settings. Live runs would happen on your computer: you type `python3 scripts/sandbox.py run …`, or a Claude Duet session on your computer (through Remote Control) runs it. Each run uses your plan's usage. Is that OK?
-2. **Branch rule.** Testing a plugin branch would be a flag (`--plugin-ref`), and sandbox branches only for changes to the sandbox itself. OK, or keep a branch for every test?
-3. **Results to main.** Results-only commits pushed straight to main by the runner, everything else by PR. OK, or a PR for results too?
-4. **Cloud smoke test through your claude.ai account.** Adding the marketplace at claude.ai/customize/plugins would load python-dev-toolkit in every cloud session you run, Duet threads included, so its always-on hooks would fire there. Skip it (default), or add it and rely on `PYTHON_DEV_TOOLKIT_HOOKS=off` where you don't want it?
-5. **Live runs in CI later.** Would need a long-lived Claude token as a repo secret. Not planned now; want it on the list?
-6. **Model for live runs.** Your default model, or a pinned cheaper one to save usage?
-7. **Baseline size.** Stdlib-only baseline (default), or one with pydantic-settings and structlog to look like your real projects?
-8. **Auto-delete merged branches.** Turn on GitHub's "Automatically delete head branches" for this repo?
-9. **The repo is public.** Results hold short redacted excerpts only, and anyone can read them. Keep it public, or switch it to private?
+Sean agreed with every recommendation on the nine open questions. They now stand as decisions.
+
+1. **Where live runs happen.** On a machine with a signed-in Claude Code, using Sean's plan: his computer, or a GitHub Codespace built from `.devcontainer/` (see "Codespaces" below). Cloud sessions write scenarios and run `replay` only.
+2. **Branch rule.** Plugin branches are tested with `--plugin-ref` (or `--plugin-sha`, `--plugin-repo-dir`). Sandbox branches are only for changes to the sandbox itself.
+3. **Results to main.** Results-only commits go straight to main; everything else goes through a PR.
+4. **claude.ai synced-plugin check.** Skipped. The marketplace is not added at claude.ai/customize/plugins, so the always-on hooks don't fire in Sean's cloud sessions.
+5. **Live runs in CI.** Not now. Kept on the later list; they would need a long-lived Claude token as a repo secret.
+6. **Model.** Claude Code's default model. `--model` overrides it for one run and is recorded in the result.
+7. **Baseline.** Stays stdlib-only.
+8. **Auto-delete merged branches.** On. The API call from the build session was refused (`403`, "Repository settings writes are not permitted through this proxy"), so Sean turns it on in Settings > General > Pull Requests > "Automatically delete head branches", with the two Actions settings in section 13.
+9. **Visibility.** The repo stays public. Results keep short redacted excerpts only.
+
+### Codespaces
+
+A codespace is a full Linux machine, so live runs work there as on Sean's computer. `.devcontainer/devcontainer.json` pins `mcr.microsoft.com/devcontainers/python:1-3.12-bookworm` and the Node feature by digest, and `.devcontainer/post-create.sh` installs uv 0.11.32 and Claude Code 2.1.346 (npm), fetches the plugin checkouts at main and runs `doctor`. Sean then signs in once with `claude auth login` (it prints a link to open and a code to paste back), and runs the script as usual. Runs use his plan; codespace hours come from his GitHub Codespaces allowance.
+
+To start signed in, an optional Codespaces user secret `CLAUDE_CODE_OAUTH_TOKEN` (made with `claude setup-token` on his own computer, scoped to this repo) is offered when the codespace is created. Never commit a token. Stop the codespace when done so it doesn't use hours idle.
+
+Later list: live runs in CI (5); a claude.ai cloud check if Sean wants one (4).
 
 ## 15. Build order and first-run checks
 
@@ -578,7 +591,7 @@ What the build already confirmed from a cloud container where `claude` isn't sig
 
 Three things the build found in ruff 0.17.7's defaults, now handled in the fixtures: `FURB157` flags `Decimal("0")`, and `N999` flags module names that aren't identifiers, so S06's files start with `# ruff: noqa: N999`. ty 1.4.0 names the wrong-return error `invalid-explicit-return`, so S04 matches the message text instead of the rule name.
 
-First live run (Sean's machine, or a Duet session there), `doctor` then `run S00 S02 S07 C00`. It settles the points the docs don't pin down, and the spec gets updated with what it finds:
+First live run (Sean's machine or a codespace), `doctor` then `run S00 S02 S07 C00 --by sean`. It settles the points the docs don't pin down, and the spec gets updated with what it finds:
 
 - [ ] Exactly where PostToolUse exit-2 feedback and the Stop `reason` appear in stream-json versus the session transcript (both are searched, so checks pass either way; this only tightens `scope`).
 - [x] A nested `claude -p` starts when the runner, itself started from a Claude Code session, unsets `CLAUDECODE` (seen in the build).

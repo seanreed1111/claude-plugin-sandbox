@@ -11,6 +11,8 @@ Full design: docs/intent.md.
 - Replay (no model, works anywhere, CI runs it): `python3 scripts/sandbox.py replay`
 - Live (needs a signed-in `claude` on this machine): `python3 scripts/sandbox.py doctor`, then
   `python3 scripts/sandbox.py run S02 S07 --by agent`
+- Live runs work on Sean's computer or in a GitHub Codespace built from .devcontainer/ (Sean signs
+  it in). Model: claude's default unless the task says `--model`.
 - A plugin branch or commit: add `--plugin-ref <branch>` or `--plugin-sha <sha>`. No sandbox branch needed.
 - A local plugin checkout with uncommitted changes: `--plugin-repo-dir <path>` (results say `dirty`).
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
