@@ -1047,7 +1047,19 @@ def evaluate(chk: dict[str, Any], ev: LiveEvidence) -> tuple[bool, str]:
         servers = [s for s in ev.init.get("mcp_servers") or [] if isinstance(s, dict)]
         hits = [s for s in servers if re.search(chk["server"], str(s.get("name", "")))]
         want = chk.get("status", "connected")
-        return any(s.get("status") == want for s in hits), f"servers: {servers}"
+        if any(s.get("status") == want for s in hits):
+            return True, f"servers: {servers}"
+        if want == "connected":
+            # `claude -p` writes system/init while a plugin's MCP server may still be starting, so
+            # it reports `pending` and the stream never says more. Claude can only call tools of a
+            # server that connected, so a call to one of its tools shows it did.
+            names = [str(u.get("name")) for u in ev.tool_uses()]
+            for s in hits:
+                prefix = f"mcp__{str(s.get('name', '')).replace(':', '_')}__"
+                used = sorted({n for n in names if n.startswith(prefix)})
+                if s.get("status") == "pending" and used:
+                    return True, f"init said pending, but the server's tools were called: {used}"
+        return False, f"servers: {servers}"
     if kind == "probe_count":
         rows = [r for r in ev.probe if r.get("event") == chk["event"]]
         if "file" in chk:
