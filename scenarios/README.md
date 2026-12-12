@@ -23,7 +23,8 @@ S02-ruff-unused-import/
 | `prompt` | optional; `{writes}` marks where the write instructions go. A plain prompt (no writes) is fine, such as `/code-health:health` |
 | `env` | extra environment for the session, string values |
 | `setup_commands` | argv lists run in the work copy after `uv sync`; `{venv_python}` becomes the absolute path of the work copy's `.venv` interpreter (`.venv/bin/python`, or `.venv/Scripts/python.exe` on Windows), so it also works as the program to run |
-| `history` | synthetic commits, run in order after the baseline commit: `[{ file = "...", commits = 12 }]`. Each commit appends a comment line to the file, so health doesn't change. `files = ["a.py", "b.py"]` instead of `file` touches all of them in every commit (change coupling). Every file must exist in `files/` or the baseline project |
+| `history` | synthetic commits after the baseline commit, in order. `{ file = "a.py", commits = 12 }` appends a comment line to the file in each commit, so its health doesn't change; `files = ["a.py", "b.py"]` instead of `file` touches all of them in every commit (change coupling); `{ overlay = "later" }` copies the scenario's `later/` folder over the work copy and commits it as one commit (content that really changes). `days_ago = 30` dates an item's commits that long ago (default now). Files must exist in `files/` or the baseline project |
+| `baseline_days_ago` | dates the baseline commit; history then runs from older to newer (lint checks the order). With `history` ages this builds a repo whose files got better or worse over time, for hotspot trends |
 | `allow_tools` | permission rules added to the default allowed tools for this scenario |
 | `install` | `plugin-dir` (default) or `marketplace` (M01: real install at the resolved commit) |
 | `[[check]]` | one or more checks, each with `kind` and `level` (`required` or `advisory`) |

@@ -33,7 +33,7 @@ import tempfile
 import time
 import tomllib
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -53,6 +53,7 @@ SCENARIO_KEYS = {
     "env",
     "setup_commands",
     "history",
+    "baseline_days_ago",
     "allow_tools",
     "install",
     "prompt",
@@ -433,13 +434,30 @@ def select(scenarios: list[Scenario], wanted: list[str]) -> list[Scenario]:
     return chosen
 
 
+RESERVED_FOLDERS = {"files", "dirty", "replay"}
+
+
 def lint_history(where: Path, j: int, item: Any, folder: Path) -> list[str]:
-    """Problems with one `history` item: `file` or `files` (not both), existing files, sane commits."""
+    """Problems with one `history` item: one of file, files or overlay; existing paths; sane counts and ages."""
     if not isinstance(item, dict):
         return [f"{where}: history item {j} must be a table"]
-    problems = [f"{where}: history item {j} has unknown key {k!r}" for k in set(item) - {"file", "files", "commits"}]
-    if ("file" in item) == ("files" in item):
-        return [*problems, f"{where}: history item {j} needs exactly one of file or files"]
+    problems = [
+        f"{where}: history item {j} has unknown key {k!r}"
+        for k in set(item) - {"file", "files", "overlay", "commits", "days_ago"}
+    ]
+    kinds = [k for k in ("file", "files", "overlay") if k in item]
+    if len(kinds) != 1:
+        return [*problems, f"{where}: history item {j} needs exactly one of file, files or overlay"]
+    days = item.get("days_ago", 0)
+    if not isinstance(days, int) or isinstance(days, bool) or not 0 <= days <= 3650:
+        problems.append(f"{where}: history item {j}: days_ago must be 0..3650")
+    if kinds[0] == "overlay":
+        name = item["overlay"]
+        if not isinstance(name, str) or name in RESERVED_FOLDERS or not (folder / name).is_dir():
+            problems.append(f"{where}: history item {j}: overlay {name!r} must be a folder next to scenario.toml (not files, dirty or replay)")
+        if "commits" in item:
+            problems.append(f"{where}: history item {j}: an overlay is one commit; drop commits")
+        return problems
     names = item["files"] if "files" in item else [item["file"]]
     if not isinstance(names, list) or not names:
         return [*problems, f"{where}: history item {j}: files must be a non-empty list"]
@@ -449,6 +467,21 @@ def lint_history(where: Path, j: int, item: Any, folder: Path) -> list[str]:
     commits = item.get("commits", 1)
     if not isinstance(commits, int) or isinstance(commits, bool) or not 1 <= commits <= 200:
         problems.append(f"{where}: history item {j}: commits must be 1..200")
+    return problems
+
+
+def lint_dates(where: Path, d: dict[str, Any]) -> list[str]:
+    """baseline_days_ago and the history ages must run oldest to newest."""
+    base = d.get("baseline_days_ago", 0)
+    if not isinstance(base, int) or isinstance(base, bool) or not 0 <= base <= 3650:
+        return [f"{where}: baseline_days_ago must be 0..3650"]
+    ages = [item.get("days_ago", 0) for item in d.get("history", []) if isinstance(item, dict)]
+    ages = [a for a in ages if isinstance(a, int) and not isinstance(a, bool)]
+    previous, problems = base, []
+    for age in ages:
+        if age > previous:
+            problems.append(f"{where}: history must go from older to newer (days_ago {age} comes after {previous})")
+        previous = min(previous, age)
     return problems
 
 
@@ -500,6 +533,7 @@ def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[s
                 problems.append(f"{where}: check {i} ({kind}) doesn't take {key!r}")
         for j, item in enumerate(d.get("history", []), 1):
             problems += lint_history(where, j, item, sc.folder)
+        problems += lint_dates(where, d)
         write_files = {w.get("file") for w in sc.writes}
         for rpath, rd in sc.replays:
             rwhere = rpath.relative_to(REPO_ROOT)
@@ -561,8 +595,12 @@ def copy_overlay(src: Path, dest: Path) -> None:
         shutil.copytree(src, dest, dirs_exist_ok=True)
 
 
-def git(work: Path, *args: str) -> str:
+def git(work: Path, *args: str, days_ago: int = 0) -> str:
+    """Run git in the work copy as the sandbox author; `days_ago` backdates a commit (author and committer)."""
     env = {**os.environ, **GIT_ENV}
+    if days_ago:
+        when = (now_utc() - timedelta(days=days_ago)).isoformat()
+        env["GIT_AUTHOR_DATE"] = env["GIT_COMMITTER_DATE"] = when
     return run_cmd(["git", "-C", str(work), *args], env=env).stdout
 
 
@@ -590,15 +628,21 @@ def build_work_copy(sc: Scenario, work: Path) -> None:
     (work / ".git" / "info").mkdir(parents=True, exist_ok=True)
     (work / ".git" / "info" / "exclude").write_text(".sandbox-run/\n", encoding="utf-8")
     git(work, "add", "-A")
-    git(work, "commit", "-q", "-m", "baseline")
+    git(work, "commit", "-q", "-m", "baseline", days_ago=int(sc.data.get("baseline_days_ago", 0)))
     for item in sc.data.get("history", []):
+        age = int(item.get("days_ago", 0))
+        if "overlay" in item:
+            copy_overlay(sc.folder / str(item["overlay"]), work)
+            git(work, "add", "-A")
+            git(work, "commit", "-q", "-m", f"apply {item['overlay']}", days_ago=age)
+            continue
         names = history_files(item)
         for i in range(int(item.get("commits", 1))):
             for name in names:
                 with (work / name).open("a", encoding="utf-8") as handle:
                     handle.write(f"# change {i + 1}\n")
             git(work, "add", *names)
-            git(work, "commit", "-q", "-m", f"change {i + 1} to {', '.join(names)}")
+            git(work, "commit", "-q", "-m", f"change {i + 1} to {', '.join(names)}", days_ago=age)
     copy_overlay(sc.folder / "dirty", work)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
