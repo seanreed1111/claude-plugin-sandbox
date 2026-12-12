@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Live-run output never lives in the repo; these catch mistakes.
+.sandbox-run/
+raw/
+*.jsonl
+
+# Secrets and personal settings
+.env
+.env.*
+*.pem
+*.key
+/.claude/settings.local.json

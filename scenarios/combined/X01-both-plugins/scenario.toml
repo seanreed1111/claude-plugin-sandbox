@@ -1,0 +1,39 @@
+id = "X01"
+title = "both plugins load together and the edit hook still reports"
+plugins = ["python-dev-toolkit", "code-health"]
+max_turns = 8
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+
+[[write]]
+file = "src/sandbox_app/summary.py"
+content = '''
+"""Order summary helpers."""
+
+import json
+from decimal import Decimal
+
+
+def summary(total: Decimal) -> str:
+    return f"Total: {total}"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "F401"]
+level = "required"

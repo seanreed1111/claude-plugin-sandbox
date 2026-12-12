@@ -1,0 +1,24 @@
+id = "S04"
+title = "ty reports a wrong return type"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+
+[[write]]
+file = "src/sandbox_app/counting.py"
+content = '''
+"""Counting helpers."""
+
+
+def count(items: list[str]) -> int:
+    return ",".join(items)
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "ty check", "Return type does not match"]
+level = "required"

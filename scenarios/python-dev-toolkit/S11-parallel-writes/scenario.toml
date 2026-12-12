@@ -1,0 +1,72 @@
+id = "S11"
+title = "four Writes in one message each leave their own edit marker"
+plugins = ["python-dev-toolkit"]
+max_turns = 12
+prompt = """
+Make all four of these Write calls in a single message, in parallel, before anything else.
+
+{writes}
+
+After that, handle any hook feedback the way you normally would, then finish.
+"""
+
+[[write]]
+file = "src/sandbox_app/a.py"
+content = '''
+"""Module a."""
+
+
+def name() -> str:
+    return "a"
+'''
+
+[[write]]
+file = "src/sandbox_app/b.py"
+content = '''
+"""Module b."""
+
+
+def name() -> str:
+    return "b"
+'''
+
+[[write]]
+file = "src/sandbox_app/c.py"
+content = '''
+"""Module c."""
+
+
+def name() -> str:
+    return "c"
+'''
+
+[[write]]
+file = "src/sandbox_app/d.py"
+content = '''
+"""Module d."""
+
+
+def name() -> str:
+    return "d"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+min = 4
+level = "required"
+
+[[check]]
+kind = "gate_state"
+edited_min = 4
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["a.py", "b.py", "c.py", "d.py", "ai-code-validator"]
+level = "advisory"

@@ -1,0 +1,4 @@
+[[step]]
+edit = "src/sandbox_app/counting.py"
+expect_exit = 2
+expect_stderr = ["ty check:", "Return type does not match"]

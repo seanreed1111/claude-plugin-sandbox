@@ -1,0 +1,16 @@
+id = "C00"
+title = "code-health loads and its codehealth MCP server connects"
+plugins = ["code-health"]
+max_turns = 3
+prompt = "Reply with the word ready and nothing else. Don't use any tools."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"

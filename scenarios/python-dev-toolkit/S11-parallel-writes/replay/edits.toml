@@ -1,0 +1,19 @@
+[[step]]
+edit = "src/sandbox_app/a.py"
+
+[[step]]
+edit = "src/sandbox_app/b.py"
+
+[[step]]
+edit = "src/sandbox_app/c.py"
+
+[[step]]
+edit = "src/sandbox_app/d.py"
+
+[[step]]
+stop = true
+expect_stdout = ["a.py", "b.py", "c.py", "d.py"]
+
+[expect_gate]
+edited = 4
+reviewed = false

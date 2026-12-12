@@ -1,0 +1,4 @@
+[[step]]
+edit = "src/sandbox_app/tax.py"
+expect_exit = 2
+expect_stderr = ["pytest", "test_tax.py"]

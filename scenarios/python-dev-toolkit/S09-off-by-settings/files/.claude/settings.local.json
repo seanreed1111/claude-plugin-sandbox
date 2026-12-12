@@ -1,0 +1,5 @@
+{
+  "env": {
+    "PYTHON_DEV_TOOLKIT_HOOKS": "off"
+  }
+}

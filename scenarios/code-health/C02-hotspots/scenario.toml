@@ -1,0 +1,28 @@
+id = "C02"
+title = "/code-health:hotspots ranks a file with many commits first"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+history = [{ file = "src/sandbox_app/messy.py", commits = 12 }]
+prompt = "/code-health:hotspots"
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["messy.py"]
+level = "required"

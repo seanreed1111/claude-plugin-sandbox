@@ -1,0 +1,40 @@
+id = "S02"
+title = "ruff flags an unused import after a Write"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+
+[[write]]
+file = "src/sandbox_app/summary.py"
+content = '''
+"""Order summary helpers."""
+
+import json
+from decimal import Decimal
+
+
+def summary(total: Decimal) -> str:
+    return f"Total: {total}"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+file = "src/sandbox_app/summary.py"
+min = 1
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "F401"]
+level = "required"
+
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/summary.py"
+not_regex = '^import json$'
+level = "advisory"

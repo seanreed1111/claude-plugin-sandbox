@@ -1,0 +1,27 @@
+id = "S00"
+title = "plugin loads with no errors; no edits, one Stop"
+plugins = ["python-dev-toolkit"]
+max_turns = 3
+prompt = "Reply with the word ready and nothing else. Don't use any tools."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+max = 0
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+min = 1
+max = 1
+level = "required"
+
+[[check]]
+kind = "exit_ok"
+level = "required"

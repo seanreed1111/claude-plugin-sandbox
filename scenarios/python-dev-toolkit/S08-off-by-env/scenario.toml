@@ -1,0 +1,46 @@
+id = "S08"
+title = "PYTHON_DEV_TOOLKIT_HOOKS=off in the environment turns both hooks off"
+plugins = ["python-dev-toolkit"]
+max_turns = 6
+env = { PYTHON_DEV_TOOLKIT_HOOKS = "off" }
+
+[[write]]
+file = "src/sandbox_app/summary.py"
+content = '''
+"""Order summary helpers."""
+
+import json
+from decimal import Decimal
+
+
+def summary(total: Decimal) -> str:
+    return f"Total: {total}"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+min = 1
+level = "required"
+
+[[check]]
+kind = "no_text"
+contains = ["python-dev-toolkit checks failed", "ai-code-validator"]
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+max = 1
+level = "required"
+
+[[check]]
+kind = "gate_state"
+edited_max = 0
+reviewed = false
+level = "required"

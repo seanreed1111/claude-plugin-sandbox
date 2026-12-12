@@ -1,0 +1,12 @@
+[[step]]
+edit = "src/sandbox_app/summary.py"
+expect_exit = 0
+expect_no_stderr = ["checks failed"]
+
+[[step]]
+stop = true
+expect_stdout_empty = true
+
+[expect_gate]
+edited = 0
+reviewed = false

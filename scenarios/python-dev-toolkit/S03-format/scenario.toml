@@ -1,0 +1,26 @@
+id = "S03"
+title = "ruff format --check fails on badly formatted code"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+
+[[write]]
+file = "src/sandbox_app/summary.py"
+content = '''
+"""Order summary helpers."""
+
+from decimal import Decimal
+
+
+def summary(total:Decimal)->str:
+    return f"Total: {total}"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "ruff format --check"]
+level = "required"

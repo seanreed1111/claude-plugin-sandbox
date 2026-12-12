@@ -1,0 +1,35 @@
+id = "S10"
+title = "a non-Python Write is ignored by both hooks"
+plugins = ["python-dev-toolkit"]
+max_turns = 4
+
+[[write]]
+file = "notes.md"
+content = '''
+# Notes
+
+The sandbox app prices orders.
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+file = "notes.md"
+min = 1
+level = "required"
+
+[[check]]
+kind = "no_text"
+contains = ["python-dev-toolkit checks failed", "ai-code-validator"]
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+max = 1
+level = "required"

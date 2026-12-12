@@ -1,0 +1,10 @@
+[[step]]
+edit = "notes.md"
+expect_exit = 0
+
+[[step]]
+stop = true
+expect_stdout_empty = true
+
+[expect_gate]
+edited = 0

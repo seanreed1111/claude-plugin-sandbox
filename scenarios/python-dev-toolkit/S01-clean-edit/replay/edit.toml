@@ -1,0 +1,7 @@
+[[step]]
+edit = "src/sandbox_app/shipping.py"
+expect_exit = 0
+expect_no_stderr = ["checks failed"]
+
+[expect_gate]
+edited = 1

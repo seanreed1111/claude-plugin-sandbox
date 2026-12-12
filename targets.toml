@@ -1,0 +1,18 @@
+# Which code each plugin name means. On main every plugin tracks the plugin repo's main.
+# A test branch may change `ref`, or add `sha` to pin one commit. Command-line flags win over
+# this file. Table names must match the plugin's own "name" in .claude-plugin/plugin.json.
+
+[runner]
+min_claude_version = "2.1.324"   # SHA-pinned marketplace refs (M01) need this or newer
+
+[plugins.python-dev-toolkit]
+repo = "seanreed1111/claude-plugins-for-python-devs"
+ref = "main"
+path = "."                       # plugin root inside the repo
+
+[plugins.code-health]
+repo = "seanreed1111/claude-plugins-for-python-devs"
+ref = "main"
+path = "plugins/code-health"
+# Run inside the plugin folder before a live session, so the MCP server doesn't start cold.
+prewarm = ["uv", "sync", "--frozen", "--quiet", "--project", "server"]

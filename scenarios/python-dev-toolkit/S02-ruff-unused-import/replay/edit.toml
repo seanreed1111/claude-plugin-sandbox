@@ -1,0 +1,4 @@
+[[step]]
+edit = "src/sandbox_app/summary.py"
+expect_exit = 2
+expect_stderr = ["python-dev-toolkit checks failed", "ruff check", "F401"]

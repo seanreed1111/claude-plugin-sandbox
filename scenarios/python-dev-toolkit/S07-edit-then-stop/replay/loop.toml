@@ -1,0 +1,26 @@
+[[step]]
+edit = "src/sandbox_app/shipping.py"
+expect_exit = 0
+
+[[step]]
+edit = "tests/test_shipping.py"
+expect_exit = 0
+expect_no_stderr = ["checks failed"]
+
+[[step]]
+stop = true
+expect_stdout_json = { decision = "block" }
+expect_stdout = ["shipping.py", "test_shipping.py"]
+
+[[step]]
+stop = true
+stop_hook_active = true
+expect_stdout_empty = true
+
+[[step]]
+stop = true
+expect_stdout_empty = true
+
+[expect_gate]
+edited = 2
+reviewed = true

@@ -1,0 +1,21 @@
+[[step]]
+edit = "src/sandbox_app/café.py"
+expect_exit = 0
+
+[[step]]
+edit = "src/sandbox_app/two words.py"
+expect_exit = 0
+
+[[step]]
+stop = true
+expect_stdout_json = { decision = "block" }
+expect_stdout = ["café.py", "two words.py", "python-dev-toolkit:ai-code-validator"]
+
+[[step]]
+stop = true
+stop_hook_active = true
+expect_stdout_empty = true
+
+[expect_gate]
+edited = 2
+reviewed = true

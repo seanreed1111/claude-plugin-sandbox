@@ -1,0 +1,17 @@
+[[step]]
+edit = "src/sandbox_app/shipping.py"
+expect_exit = 0
+
+[[step]]
+command = ["git", "add", "-A"]
+
+[[step]]
+command = ["git", "commit", "-q", "-m", "add shipping"]
+
+[[step]]
+stop = true
+expect_stdout_empty = true
+
+[expect_gate]
+edited = 1
+reviewed = false

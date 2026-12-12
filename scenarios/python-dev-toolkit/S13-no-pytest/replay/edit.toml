@@ -1,0 +1,4 @@
+[[step]]
+edit = "src/sandbox_app/rounding.py"
+expect_exit = 0
+expect_no_stderr = ["No module named pytest", "checks failed"]

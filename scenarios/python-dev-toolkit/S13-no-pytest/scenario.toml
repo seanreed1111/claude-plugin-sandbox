@@ -1,0 +1,35 @@
+id = "S13"
+title = "a project without pytest skips the test step instead of failing"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+env = { UV_NO_SYNC = "1" }
+setup_commands = [["uv", "pip", "uninstall", "--quiet", "--python", ".venv/bin/python", "pytest"]]
+
+[[write]]
+file = "src/sandbox_app/rounding.py"
+content = '''
+"""Rounding helpers."""
+
+from decimal import ROUND_HALF_UP, Decimal
+
+
+def to_cents(amount: Decimal) -> Decimal:
+    """Round to whole cents, halves up."""
+    return amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "PostToolUse"
+min = 1
+level = "required"
+
+[[check]]
+kind = "no_text"
+contains = ["No module named pytest", "python-dev-toolkit checks failed"]
+level = "required"

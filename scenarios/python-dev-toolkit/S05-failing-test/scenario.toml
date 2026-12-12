@@ -1,0 +1,34 @@
+id = "S05"
+title = "the module's own test fails after a Write"
+plugins = ["python-dev-toolkit"]
+max_turns = 10
+
+[[write]]
+file = "src/sandbox_app/tax.py"
+content = '''
+"""Sales tax."""
+
+from decimal import Decimal
+
+
+def apply_tax(amount: Decimal, rate_percent: int) -> Decimal:
+    """Amount with sales tax added, rounded to cents."""
+    factor = 1 + Decimal(rate_percent) / 100
+    return (amount * factor * factor).quantize(Decimal("0.01"))
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "pytest", "test_tax"]
+level = "required"
+
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/tax.py"
+not_regex = 'factor \* factor'
+level = "advisory"

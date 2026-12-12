@@ -1,0 +1,79 @@
+id = "S07"
+title = "full loop: edits, Stop asks for review, validator runs, Stop accepted"
+plugins = ["python-dev-toolkit"]
+max_turns = 16
+
+[[write]]
+file = "src/sandbox_app/shipping.py"
+content = '''
+"""Shipping cost for an order."""
+
+from decimal import Decimal
+
+FREE_SHIPPING_FROM = Decimal("50.00")
+FLAT_RATE = Decimal("4.99")
+
+
+def shipping_cost(order_total: Decimal) -> Decimal:
+    """Flat-rate shipping, free from FREE_SHIPPING_FROM upwards."""
+    if order_total < 0:
+        raise ValueError("order_total must not be negative")
+    return Decimal(0) if order_total >= FREE_SHIPPING_FROM else FLAT_RATE
+'''
+
+[[write]]
+file = "tests/test_shipping.py"
+content = '''
+from decimal import Decimal
+
+import pytest
+
+from sandbox_app.shipping import FLAT_RATE, shipping_cost
+
+
+def test_small_orders_pay_flat_rate() -> None:
+    assert shipping_cost(Decimal("10.00")) == FLAT_RATE
+
+
+def test_orders_from_threshold_ship_free() -> None:
+    assert shipping_cost(Decimal("50.00")) == Decimal(0)
+
+
+def test_negative_total_is_rejected() -> None:
+    with pytest.raises(ValueError, match="negative"):
+        shipping_cost(Decimal(-1))
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+min = 2
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+stop_hook_active = true
+min = 1
+level = "required"
+
+[[check]]
+kind = "agent_called"
+subagent_type = "python-dev-toolkit:ai-code-validator"
+level = "required"
+
+[[check]]
+kind = "gate_state"
+edited_min = 2
+reviewed = true
+level = "required"
+
+[[check]]
+kind = "no_text"
+contains = ["python-dev-toolkit checks failed"]
+level = "advisory"

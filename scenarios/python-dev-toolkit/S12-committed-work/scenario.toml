@@ -1,0 +1,49 @@
+id = "S12"
+title = "files committed before Stop need no review"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+allow_tools = ["Bash(git add *)", "Bash(git commit *)"]
+prompt = '''
+{writes}
+
+Then run `git add -A` and then `git commit -m "add shipping"` with the Bash tool, and finish.
+'''
+
+[[write]]
+file = "src/sandbox_app/shipping.py"
+content = '''
+"""Shipping cost for an order."""
+
+from decimal import Decimal
+
+FREE_SHIPPING_FROM = Decimal("50.00")
+FLAT_RATE = Decimal("4.99")
+
+
+def shipping_cost(order_total: Decimal) -> Decimal:
+    """Flat-rate shipping, free from FREE_SHIPPING_FROM upwards."""
+    if order_total < 0:
+        raise ValueError("order_total must not be negative")
+    return Decimal(0) if order_total >= FREE_SHIPPING_FROM else FLAT_RATE
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+max = 1
+level = "required"
+
+[[check]]
+kind = "no_text"
+contains = ["ai-code-validator"]
+level = "required"
+
+[[check]]
+kind = "git_status"
+unchanged = ["src/sandbox_app/shipping.py"]
+level = "advisory"

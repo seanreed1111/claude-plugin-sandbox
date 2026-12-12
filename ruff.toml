@@ -1,0 +1,8 @@
+# Ruff settings for the sandbox's own code (scripts/). project/ has its own settings in
+# project/pyproject.toml; scenario files are test fixtures and are left alone.
+target-version = "py312"
+line-length = 100
+extend-exclude = ["scenarios"]
+
+[lint]
+extend-select = ["I", "B", "UP"]

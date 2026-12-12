@@ -1,0 +1,1292 @@
+#!/usr/bin/env python3
+"""claude-plugin-sandbox runner: live and replay tests for Claude Code plugins.
+
+Commands (run `python3 scripts/sandbox.py <command> --help` for options):
+
+    doctor   check this machine can do live runs (python, git, uv, claude, sign-in)
+    list     list scenarios
+    lint     validate targets.toml and every scenario (CI runs this)
+    fetch    resolve plugin refs to commits and cache the checkouts
+    replay   feed recorded hook inputs to the plugin's hook scripts; no model, works anywhere
+    run      live run: a real `claude -p` session with the plugin loaded by --plugin-dir
+    open     build a work copy and print the interactive `claude` command for it
+    report   summarise results/runs/
+    clean    delete old work copies and raw transcripts
+
+Exit codes: 0 every required check passed; 1 a required check failed (a plugin finding);
+2 the harness broke (setup, sign-in, fetch). Never report a plugin bug on exit 2.
+
+Standard library only; Python 3.12+. Design: docs/intent.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_DIR = REPO_ROOT / "project"
+SCENARIOS_DIR = REPO_ROOT / "scenarios"
+RESULTS_DIR = REPO_ROOT / "results" / "runs"
+TARGETS_FILE = REPO_ROOT / "targets.toml"
+
+EXIT_PASS, EXIT_FAIL, EXIT_HARNESS = 0, 1, 2
+LEVELS = {"required", "advisory"}
+SCENARIO_KEYS = {
+    "id",
+    "title",
+    "plugins",
+    "max_turns",
+    "env",
+    "setup_commands",
+    "history",
+    "allow_tools",
+    "install",
+    "prompt",
+    "write",
+    "check",
+}
+REPLAY_KEYS = {"plugin", "script", "env", "step", "expect_gate"}
+STEP_KEYS = {
+    "edit",
+    "stop",
+    "stop_hook_active",
+    "write",
+    "command",
+    "args",
+    "payload",
+    "expect_exit",
+    "expect_stderr",
+    "expect_no_stderr",
+    "expect_stdout",
+    "expect_stdout_empty",
+    "expect_stdout_json",
+}
+# The closed list of live check kinds and the fields each one takes (besides kind and level).
+CHECK_FIELDS: dict[str, set[str]] = {
+    "plugin_loaded": {"plugin", "source"},
+    "plugin_not_loaded": {"plugin"},
+    "mcp_server": {"server", "status"},
+    "probe_count": {"event", "file", "stop_hook_active", "min", "max"},
+    "text": {"contains", "regex", "scope"},
+    "no_text": {"contains", "regex", "scope"},
+    "agent_called": {"subagent_type"},
+    "tool_called": {"regex", "min"},
+    "gate_state": {"edited_min", "edited_max", "reviewed"},
+    "git_status": {"changed", "unchanged"},
+    "file_matches": {"file", "regex", "not_regex"},
+    "exit_ok": set(),
+}
+DEFAULT_PROMPT = (
+    "{writes}\n\nMake no other change before those writes. After that, handle any hook "
+    "feedback the way you normally would, then finish."
+)
+BASE_ALLOWED_TOOLS = [
+    "Read",
+    "Glob",
+    "Grep",
+    "Edit",
+    "Write",
+    "Agent",
+    "Task",
+    "Bash(uv run *)",
+    "Bash(git status *)",
+    "Bash(git diff *)",
+    "Bash(git log *)",
+]
+EXCERPT_LIMIT = 400
+GIT_ENV = {
+    "GIT_AUTHOR_NAME": "sandbox",
+    "GIT_AUTHOR_EMAIL": "sandbox@example.invalid",
+    "GIT_COMMITTER_NAME": "sandbox",
+    "GIT_COMMITTER_EMAIL": "sandbox@example.invalid",
+}
+
+
+class HarnessError(Exception):
+    """The harness, not the plugin, failed: setup, fetch, sign-in, a bad scenario."""
+
+
+# --------------------------------------------------------------------------- small helpers
+
+
+def sandbox_home() -> Path:
+    return Path(os.environ.get("SANDBOX_HOME") or Path.home() / ".cache" / "claude-plugin-sandbox")
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def run_cmd(
+    cmd: list[str],
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+    check: bool = True,
+    timeout: float = 600,
+    stdin: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    try:
+        done = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise HarnessError(f"{cmd[0]} not found on PATH") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise HarnessError(f"timed out after {timeout}s: {' '.join(cmd)}") from exc
+    if check and done.returncode:
+        raise HarnessError(
+            f"command failed ({done.returncode}): {' '.join(cmd)}\n{done.stdout}{done.stderr}"
+        )
+    return done
+
+
+def redact(text: str, extra: list[Path] | None = None) -> str:
+    for path in extra or []:
+        text = text.replace(str(path), f"<{path.name}>")
+    return text.replace(str(Path.home()), "~")
+
+
+def excerpt(text: str, needle_at: int = 0) -> str:
+    start = max(0, needle_at - EXCERPT_LIMIT // 4)
+    return text[start : start + EXCERPT_LIMIT]
+
+
+def strings_in(value: Any) -> list[str]:
+    """Every string inside a JSON value, so text checks don't depend on JSON escaping."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in strings_in(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in strings_in(v)]
+    return []
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    rows = []
+    if not path.is_file():
+        return rows
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def version_tuple(text: str) -> tuple[int, ...]:
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return tuple(int(x) for x in match.groups()) if match else (0, 0, 0)
+
+
+# --------------------------------------------------------------------------- targets and plugins
+
+
+@dataclass
+class Plugin:
+    name: str
+    repo: str
+    ref: str
+    sha: str
+    root: Path  # plugin root (has .claude-plugin/plugin.json)
+    repo_dir: Path  # repo checkout the plugin lives in
+    dirty: bool = False
+    prewarm: list[str] = field(default_factory=list)
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "repo": self.repo,
+            "ref": self.ref,
+            "sha": self.sha,
+            "dirty": self.dirty,
+        }
+
+
+def load_targets() -> dict[str, Any]:
+    try:
+        return tomllib.loads(TARGETS_FILE.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise HarnessError(f"can't read targets.toml: {exc}") from exc
+
+
+def resolve_sha(repo: str, ref: str) -> str:
+    if re.fullmatch(r"[0-9a-f]{40}", ref):
+        return ref
+    url = f"https://github.com/{repo}"
+    out = run_cmd(["git", "ls-remote", url, ref, f"refs/heads/{ref}", f"refs/tags/{ref}"]).stdout
+    shas = {}
+    for line in out.splitlines():
+        sha, _, name = line.partition("\t")
+        shas[name] = sha
+    for name in (f"refs/heads/{ref}", f"refs/tags/{ref}^{{}}", f"refs/tags/{ref}", ref):
+        if name in shas:
+            return shas[name]
+    raise HarnessError(f"{repo}: no branch or tag named {ref!r}")
+
+
+def fetch_checkout(repo: str, sha: str) -> Path:
+    """Read-only checkout of repo at sha, cached under SANDBOX_HOME/plugins/."""
+    final = sandbox_home() / "plugins" / repo.replace("/", "-") / sha
+    if (final / ".git").is_dir():
+        return final
+    final.parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(dir=final.parent, prefix=f".{sha[:12]}-"))
+    try:
+        run_cmd(["git", "init", "-q", str(tmp)])
+        run_cmd(
+            [
+                "git",
+                "-C",
+                str(tmp),
+                "fetch",
+                "-q",
+                "--depth",
+                "1",
+                f"https://github.com/{repo}",
+                sha,
+            ]
+        )
+        run_cmd(["git", "-C", str(tmp), "checkout", "-q", "--detach", "FETCH_HEAD"])
+        try:
+            tmp.rename(final)  # atomic: two runs fetching one commit can't half-write it
+        except OSError:
+            if not (final / ".git").is_dir():
+                raise
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+    return final
+
+
+def local_checkout(path: str) -> tuple[Path, str, bool]:
+    repo_dir = Path(path).expanduser().resolve()
+    sha = run_cmd(["git", "-C", str(repo_dir), "rev-parse", "HEAD"]).stdout.strip()
+    dirty = bool(run_cmd(["git", "-C", str(repo_dir), "status", "--porcelain"]).stdout.strip())
+    return repo_dir, sha, dirty
+
+
+def resolve_plugins(names: list[str], args: argparse.Namespace) -> list[Plugin]:
+    targets = load_targets().get("plugins", {})
+    plugins = []
+    local = local_checkout(args.plugin_repo_dir) if getattr(args, "plugin_repo_dir", None) else None
+    for name in names:
+        spec = targets.get(name)
+        if not spec:
+            raise HarnessError(f"plugin {name!r} isn't in targets.toml")
+        repo, path = spec["repo"], spec.get("path", ".")
+        ref = getattr(args, "plugin_ref", None) or spec.get("ref", "main")
+        if local:
+            repo_dir, sha, dirty = local
+            ref = "local"
+        else:
+            sha = getattr(args, "plugin_sha", None) or (
+                None if getattr(args, "plugin_ref", None) else spec.get("sha")
+            )
+            sha = sha or resolve_sha(repo, ref)
+            repo_dir, dirty = fetch_checkout(repo, sha), False
+        root = (repo_dir / path).resolve()
+        manifest = root / ".claude-plugin" / "plugin.json"
+        try:
+            declared = json.loads(manifest.read_text(encoding="utf-8")).get("name")
+        except (OSError, ValueError) as exc:
+            raise HarnessError(f"{name}: no readable {manifest}") from exc
+        if declared != name:
+            raise HarnessError(f"targets.toml calls it {name!r} but {manifest} says {declared!r}")
+        plugins.append(
+            Plugin(name, repo, ref, sha, root, repo_dir, dirty, list(spec.get("prewarm", [])))
+        )
+    return plugins
+
+
+def prewarm(plugin: Plugin) -> None:
+    if not plugin.prewarm:
+        return
+    marker = plugin.root / ".sandbox-prewarmed"
+    if marker.exists() and not plugin.dirty and plugin.ref != "local":
+        return
+    run_cmd(plugin.prewarm, cwd=plugin.root, timeout=900)
+    if plugin.ref != "local":
+        marker.write_text(now_utc().isoformat(), encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- scenarios
+
+
+@dataclass
+class Scenario:
+    id: str
+    folder: Path
+    data: dict[str, Any]
+    replays: list[tuple[Path, dict[str, Any]]]
+
+    @property
+    def group(self) -> str:
+        return self.folder.parent.name
+
+    @property
+    def plugins(self) -> list[str]:
+        return list(self.data.get("plugins", []))
+
+    @property
+    def writes(self) -> list[dict[str, str]]:
+        return list(self.data.get("write", []))
+
+    @property
+    def checks(self) -> list[dict[str, Any]]:
+        return list(self.data.get("check", []))
+
+
+def load_scenarios() -> list[Scenario]:
+    found = []
+    for path in sorted(SCENARIOS_DIR.glob("*/*/scenario.toml")):
+        try:
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+        except tomllib.TOMLDecodeError as exc:
+            raise HarnessError(f"{path.relative_to(REPO_ROOT)}: {exc}") from exc
+        replays = []
+        for rpath in sorted((path.parent / "replay").glob("*.toml")):
+            try:
+                replays.append((rpath, tomllib.loads(rpath.read_text(encoding="utf-8"))))
+            except tomllib.TOMLDecodeError as exc:
+                raise HarnessError(f"{rpath.relative_to(REPO_ROOT)}: {exc}") from exc
+        found.append(Scenario(str(data.get("id", "")), path.parent, data, replays))
+    return found
+
+
+def select(scenarios: list[Scenario], wanted: list[str]) -> list[Scenario]:
+    if not wanted or wanted == ["all"]:
+        return scenarios
+    chosen: list[Scenario] = []
+    for want in wanted:
+        hits = [
+            s
+            for s in scenarios
+            if s.id.lower() == want.lower() or s.group == want or s.folder.name == want
+        ]
+        if not hits:
+            raise HarnessError(f"no scenario or group named {want!r} (see `list`)")
+        chosen += [s for s in hits if s not in chosen]
+    return chosen
+
+
+def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[str]:
+    problems: list[str] = []
+    seen: dict[str, Path] = {}
+    known_plugins = set(targets.get("plugins", {}))
+    for sc in scenarios:
+        where = sc.folder.relative_to(REPO_ROOT)
+        d = sc.data
+        if not re.fullmatch(r"[A-Z]\d{2}", sc.id):
+            problems.append(f"{where}: id must look like S02")
+        elif sc.id in seen:
+            problems.append(f"{where}: id {sc.id} also used by {seen[sc.id]}")
+        else:
+            seen[sc.id] = where
+        if not sc.folder.name.startswith(f"{sc.id}-"):
+            problems.append(f"{where}: folder name must start with '{sc.id}-'")
+        for key in set(d) - SCENARIO_KEYS:
+            problems.append(f"{where}: unknown key {key!r}")
+        if not d.get("title"):
+            problems.append(f"{where}: needs a title")
+        if not sc.plugins:
+            problems.append(f"{where}: needs plugins = [...]")
+        for name in sc.plugins:
+            if name not in known_plugins:
+                problems.append(f"{where}: plugin {name!r} isn't in targets.toml")
+        if not isinstance(d.get("max_turns", 8), int) or not 1 <= d.get("max_turns", 8) <= 30:
+            problems.append(f"{where}: max_turns must be 1..30")
+        if d.get("install", "plugin-dir") not in {"plugin-dir", "marketplace"}:
+            problems.append(f"{where}: install must be plugin-dir or marketplace")
+        if not all(isinstance(v, str) for v in d.get("env", {}).values()):
+            problems.append(f"{where}: env values must be strings")
+        for w in sc.writes:
+            if set(w) != {"file", "content"}:
+                problems.append(f"{where}: each [[write]] needs exactly file and content")
+        if "prompt" not in d and not sc.writes:
+            problems.append(f"{where}: needs a prompt or at least one [[write]]")
+        if not sc.checks:
+            problems.append(f"{where}: needs at least one [[check]]")
+        for i, chk in enumerate(sc.checks, 1):
+            kind = chk.get("kind")
+            if kind not in CHECK_FIELDS:
+                problems.append(f"{where}: check {i} has unknown kind {kind!r}")
+                continue
+            if chk.get("level") not in LEVELS:
+                problems.append(f"{where}: check {i} level must be required or advisory")
+            for key in set(chk) - CHECK_FIELDS[kind] - {"kind", "level"}:
+                problems.append(f"{where}: check {i} ({kind}) doesn't take {key!r}")
+        write_files = {w.get("file") for w in sc.writes}
+        for rpath, rd in sc.replays:
+            rwhere = rpath.relative_to(REPO_ROOT)
+            for key in set(rd) - REPLAY_KEYS:
+                problems.append(f"{rwhere}: unknown key {key!r}")
+            if not rd.get("step"):
+                problems.append(f"{rwhere}: needs at least one [[step]]")
+            for j, step in enumerate(rd.get("step", []), 1):
+                for key in set(step) - STEP_KEYS:
+                    problems.append(f"{rwhere}: step {j} unknown key {key!r}")
+                names = step.get("write", [])
+                names = [names] if isinstance(names, str) else names
+                if "edit" in step:
+                    names = [*names, step["edit"]]
+                for name in names:
+                    if name != "*" and name not in write_files:
+                        problems.append(f"{rwhere}: step {j} writes {name!r}, not a [[write]]")
+    return problems
+
+
+def lint_targets(targets: dict[str, Any], strict: bool) -> list[str]:
+    problems = []
+    plugins = targets.get("plugins", {})
+    if not plugins:
+        problems.append("targets.toml: no [plugins.*] tables")
+    for name, spec in plugins.items():
+        for key in ("repo",):
+            if key not in spec:
+                problems.append(f"targets.toml: [plugins.{name}] needs {key}")
+        if strict and (spec.get("ref", "main") != "main" or "sha" in spec):
+            problems.append(
+                f'targets.toml: [plugins.{name}] on main must have ref = "main" and no sha '
+                "(pins belong on a test branch)"
+            )
+    return problems
+
+
+def render_prompt(sc: Scenario) -> str:
+    blocks = []
+    for w in sc.writes:
+        lang = "python" if w["file"].endswith(".py") else ""
+        content = w["content"] if w["content"].endswith("\n") else w["content"] + "\n"
+        blocks.append(
+            f"Use the Write tool to create `{w['file']}` with exactly this content:\n\n"
+            f"```{lang}\n{content}```"
+        )
+    template = sc.data.get("prompt", DEFAULT_PROMPT)
+    return template.replace("{writes}", "\n\n".join(blocks)).strip() + "\n"
+
+
+# --------------------------------------------------------------------------- work copies
+
+
+def copy_overlay(src: Path, dest: Path) -> None:
+    if src.is_dir():
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+
+
+def git(work: Path, *args: str) -> str:
+    env = {**os.environ, **GIT_ENV}
+    return run_cmd(["git", "-C", str(work), *args], env=env).stdout
+
+
+def build_work_copy(sc: Scenario, work: Path) -> None:
+    """Baseline project + scenario files, its own git repo, tools synced. Never inside the repo."""
+    if work.resolve().is_relative_to(REPO_ROOT):
+        raise HarnessError("work copies must live outside the sandbox repo")
+    shutil.copytree(
+        PROJECT_DIR,
+        work,
+        ignore=shutil.ignore_patterns(".venv", "__pycache__", ".pytest_cache", ".ruff_cache"),
+    )
+    copy_overlay(sc.folder / "files", work)
+    git(work, "init", "-q", "-b", "main")
+    git(work, "config", "user.name", GIT_ENV["GIT_AUTHOR_NAME"])
+    git(work, "config", "user.email", GIT_ENV["GIT_AUTHOR_EMAIL"])
+    git(work, "config", "commit.gpgsign", "false")
+    (work / ".git" / "info").mkdir(parents=True, exist_ok=True)
+    (work / ".git" / "info" / "exclude").write_text(".sandbox-run/\n", encoding="utf-8")
+    git(work, "add", "-A")
+    git(work, "commit", "-q", "-m", "baseline")
+    for item in sc.data.get("history", []):
+        target = work / item["file"]
+        for i in range(int(item.get("commits", 1))):
+            with target.open("a", encoding="utf-8") as handle:
+                handle.write(f"# change {i + 1}\n")
+            git(work, "add", item["file"])
+            git(work, "commit", "-q", "-m", f"change {i + 1} to {item['file']}")
+    copy_overlay(sc.folder / "dirty", work)
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
+    for command in sc.data.get("setup_commands", []):
+        run_cmd(list(command), cwd=work, env=env, timeout=900)
+
+
+def new_run_id(sc: Scenario, plugins: list[Plugin]) -> str:
+    stamp = now_utc().strftime("%Y%m%dT%H%M%SZ")
+    short = plugins[0].sha[:7] if plugins else "noplugin"
+    return f"{stamp}-{sc.id}-{short}-{secrets.token_hex(2)}"
+
+
+# --------------------------------------------------------------------------- replay layer
+
+
+def substitute(value: Any, work: Path, session: str) -> Any:
+    if isinstance(value, str):
+        value = re.sub(r"\{abs:([^}]+)\}", lambda m: str(work / m.group(1)), value)
+        return value.replace("{session}", session).replace("{cwd}", str(work))
+    if isinstance(value, dict):
+        return {k: substitute(v, work, session) for k, v in value.items()}
+    if isinstance(value, list):
+        return [substitute(v, work, session) for v in value]
+    return value
+
+
+def gate_dirs(base: Path, session: str) -> list[Path]:
+    safe = "".join(c for c in session if c.isalnum() or c in "-_") or "unknown"
+    return [p for p in base.rglob(safe) if p.is_dir() and p.parent.name == "gate"]
+
+
+def gate_summary(base: Path, session: str) -> dict[str, Any]:
+    dirs = gate_dirs(base, session) if base.exists() else []
+    edited = sum(
+        1
+        for d in dirs
+        for m in (d / "edited").glob("*")
+        if (d / "edited").is_dir() and not m.name.startswith(".")
+    )
+    reviewed = any((d / "reviewed").is_file() for d in dirs)
+    return {"found": bool(dirs), "edited": edited, "reviewed": reviewed}
+
+
+def replay_scenario(sc: Scenario, args: argparse.Namespace) -> tuple[str, list[str]]:
+    """Returns (status, messages) with status pass | fail | harness_error | skip."""
+    if not sc.replays:
+        return "skip", ["no replay files"]
+    messages: list[str] = []
+    status = "pass"
+    writes = {w["file"]: w["content"] for w in sc.writes}
+    for rpath, rd in sc.replays:
+        label = f"{sc.id}/{rpath.stem}"
+        plugin_name = rd.get("plugin") or sc.plugins[0]
+        try:
+            (plugin,) = resolve_plugins([plugin_name], args)
+        except HarnessError as exc:
+            return "harness_error", [f"{label}: {exc}"]
+        script = plugin.root / rd.get("script", "hooks/gate.py")
+        run_dir = Path(tempfile.mkdtemp(prefix=f"replay-{sc.id}-"))
+        work, data = run_dir / "work", run_dir / "plugin-data"
+        session = f"replay-{sc.id}-{secrets.token_hex(3)}"
+        try:
+            try:
+                build_work_copy(sc, work)
+            except HarnessError as exc:
+                return "harness_error", [f"{label}: {exc}"]
+            env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+            env.update(sc.data.get("env", {}))
+            env.update(rd.get("env", {}))
+            env.update(
+                {
+                    "CLAUDE_PROJECT_DIR": str(work),
+                    "CLAUDE_PLUGIN_DATA": str(data),
+                    "CLAUDE_PLUGIN_ROOT": str(plugin.root),
+                }
+            )
+            for j, step in enumerate(rd.get("step", []), 1):
+                names = step.get("write", [])
+                names = [names] if isinstance(names, str) else list(names)
+                if "edit" in step:
+                    names.append(step["edit"])
+                for name in writes if "*" in names else names:
+                    target = work / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    content = writes[name]
+                    target.write_text(
+                        content if content.endswith("\n") else content + "\n", encoding="utf-8"
+                    )
+                if "command" in step:
+                    run_cmd(list(step["command"]), cwd=work, env={**env, **GIT_ENV})
+                    continue
+                if "edit" in step:
+                    hook_args = ["edit"]
+                    payload = {
+                        "hook_event_name": "PostToolUse",
+                        "tool_name": "Write",
+                        "tool_input": {"file_path": "{abs:" + step["edit"] + "}"},
+                    }
+                elif step.get("stop"):
+                    hook_args = ["stop"]
+                    payload = {
+                        "hook_event_name": "Stop",
+                        "stop_hook_active": bool(step.get("stop_hook_active", False)),
+                    }
+                else:
+                    hook_args = list(step.get("args", []))
+                    payload = dict(step.get("payload", {}))
+                payload.setdefault("session_id", "{session}")
+                payload.setdefault("cwd", "{cwd}")
+                payload = substitute(payload, work, session)
+                done = run_cmd(
+                    [sys.executable, str(script), *hook_args],
+                    cwd=work,
+                    env=env,
+                    check=False,
+                    timeout=600,
+                    stdin=json.dumps(payload),
+                )
+                fails = check_step(step, done)
+                if fails:
+                    status = "fail"
+                    messages += [f"{label} step {j}: {msg}" for msg in fails]
+            expect = rd.get("expect_gate")
+            if expect:
+                summary = gate_summary(data, session)
+                for msg in check_gate(expect, summary):
+                    status = "fail"
+                    messages.append(f"{label} gate: {msg}")
+        finally:
+            if not getattr(args, "keep", False):
+                shutil.rmtree(run_dir, ignore_errors=True)
+            else:
+                messages.append(f"{label}: kept {run_dir}")
+    return status, messages
+
+
+def check_step(step: dict[str, Any], done: subprocess.CompletedProcess[str]) -> list[str]:
+    fails = []
+    want_exit = step.get("expect_exit", 0)
+    if done.returncode != want_exit:
+        fails.append(f"exit {done.returncode}, expected {want_exit}; stderr: {done.stderr[:300]!r}")
+    for needle in step.get("expect_stderr", []):
+        if needle not in done.stderr:
+            fails.append(f"stderr lacks {needle!r}: {done.stderr[:300]!r}")
+    for needle in step.get("expect_no_stderr", []):
+        if needle in done.stderr:
+            fails.append(f"stderr has {needle!r}")
+    stdout_text = done.stdout
+    try:  # also search inside JSON output, which may escape non-ASCII letters
+        stdout_text += "\n" + "\n".join(strings_in(json.loads(done.stdout)))
+    except ValueError:
+        pass
+    for needle in step.get("expect_stdout", []):
+        if needle not in stdout_text:
+            fails.append(f"stdout lacks {needle!r}: {done.stdout[:300]!r}")
+    if step.get("expect_stdout_empty") and done.stdout.strip():
+        fails.append(f"stdout should be empty: {done.stdout[:300]!r}")
+    want_json = step.get("expect_stdout_json")
+    if want_json:
+        try:
+            got = json.loads(done.stdout)
+        except ValueError:
+            fails.append(f"stdout isn't JSON: {done.stdout[:300]!r}")
+        else:
+            for key, value in want_json.items():
+                if got.get(key) != value:
+                    fails.append(f"stdout JSON {key}={got.get(key)!r}, expected {value!r}")
+    return fails
+
+
+def check_gate(expect: dict[str, Any], summary: dict[str, Any]) -> list[str]:
+    fails = []
+    lo = expect.get("edited_min", expect.get("edited"))
+    hi = expect.get("edited_max", expect.get("edited"))
+    if lo is not None and summary["edited"] < lo:
+        fails.append(f"edited markers {summary['edited']} < {lo}")
+    if hi is not None and summary["edited"] > hi:
+        fails.append(f"edited markers {summary['edited']} > {hi}")
+    if "reviewed" in expect and summary["reviewed"] != expect["reviewed"]:
+        fails.append(f"reviewed is {summary['reviewed']}, expected {expect['reviewed']}")
+    return fails
+
+
+# --------------------------------------------------------------------------- live layer
+
+
+@dataclass
+class LiveEvidence:
+    init: dict[str, Any]
+    events: list[dict[str, Any]]
+    transcript: list[dict[str, Any]]
+    probe: list[dict[str, Any]]
+    gate: dict[str, Any]
+    work: Path
+    exit_code: int
+    plugins: list[Plugin]
+    plugins_root: Path
+
+    def corpus(self, scope: str = "any") -> str:
+        parts: list[str] = []
+        for ev in self.events:
+            sub = bool(ev.get("parent_tool_use_id"))
+            if scope == "any" or (scope == "subagent") == sub:
+                parts += strings_in(ev)
+        if scope in ("any", "main"):
+            for row in self.transcript:
+                parts += strings_in(row)
+        return "\n".join(parts)
+
+    def tool_uses(self) -> list[dict[str, Any]]:
+        uses = []
+        for ev in self.events:
+            message = ev.get("message")
+            if ev.get("type") != "assistant" or not isinstance(message, dict):
+                continue
+            for block in message.get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    uses.append(block)
+        return uses
+
+
+def claude_version() -> str:
+    try:
+        return run_cmd(["claude", "--version"], timeout=60).stdout.strip()
+    except HarnessError:
+        return ""
+
+
+def live_command(
+    sc: Scenario, plugins: list[Plugin], prompt: str, model: str | None, interactive: bool
+) -> tuple[list[str], dict[str, str]]:
+    allowed = BASE_ALLOWED_TOOLS + list(sc.data.get("allow_tools", []))
+    cmd = ["claude"]
+    if not interactive:
+        cmd += ["-p", prompt]
+    extra_env: dict[str, str] = {}
+    if sc.data.get("install") == "marketplace":
+        settings = marketplace_settings(plugins)
+        cmd += ["--settings", json.dumps(settings)]
+        extra_env["CLAUDE_CODE_SYNC_PLUGIN_INSTALL"] = "1"
+    else:
+        for plugin in plugins:
+            cmd += ["--plugin-dir", str(plugin.root)]
+    cmd += ["--setting-sources", "project,local"]
+    if not interactive:
+        cmd += [
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--forward-subagent-text",
+            "--permission-mode",
+            "acceptEdits",
+            "--allowedTools",
+            ",".join(allowed),
+            "--permission-prompts",
+            "none",
+            "--max-turns",
+            str(sc.data.get("max_turns", 8)),
+        ]
+    if model:
+        cmd += ["--model", model]
+    return cmd, extra_env
+
+
+def marketplace_settings(plugins: list[Plugin]) -> dict[str, Any]:
+    markets: dict[str, Any] = {}
+    enabled: dict[str, bool] = {}
+    for plugin in plugins:
+        manifest = plugin.repo_dir / ".claude-plugin" / "marketplace.json"
+        try:
+            market = json.loads(manifest.read_text(encoding="utf-8"))["name"]
+        except (OSError, ValueError, KeyError) as exc:
+            raise HarnessError(f"{plugin.name}: no marketplace name in {manifest}") from exc
+        markets[market] = {"source": {"source": "github", "repo": plugin.repo, "ref": plugin.sha}}
+        enabled[f"{plugin.name}@{market}"] = True
+    return {"extraKnownMarketplaces": markets, "enabledPlugins": enabled}
+
+
+def find_transcript(session_id: str) -> Path | None:
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    hits = sorted((config / "projects").glob(f"*/{session_id}.jsonl")) if session_id else []
+    return hits[0] if hits else None
+
+
+def live_run(sc: Scenario, args: argparse.Namespace) -> dict[str, Any]:
+    plugins = resolve_plugins(sc.plugins, args)
+    for plugin in plugins:
+        prewarm(plugin)
+    run_id = new_run_id(sc, plugins)
+    run_dir = sandbox_home() / "work" / run_id
+    work, raw, plugins_root = run_dir / "work", run_dir / "raw", run_dir / "plugins-root"
+    run_dir.mkdir(parents=True)
+    raw.mkdir()
+    build_work_copy(sc, work)
+    base_commit = git(work, "rev-parse", "HEAD").strip()
+    prompt = render_prompt(sc)
+    cmd, extra_env = live_command(sc, plugins, prompt, args.model, interactive=False)
+    env = {k: v for k, v in os.environ.items() if k not in {"CLAUDECODE", "VIRTUAL_ENV"}}
+    env.update(sc.data.get("env", {}))
+    env.update(extra_env)
+    env["CLAUDE_CODE_PLUGIN_CACHE_DIR"] = str(plugins_root)
+    started = now_utc()
+    print(f"[{sc.id}] running in {run_dir}", file=sys.stderr)
+    with (
+        (raw / "stream.jsonl").open("w", encoding="utf-8") as out,
+        (raw / "stderr.txt").open("w", encoding="utf-8") as err,
+    ):
+        try:
+            done = subprocess.run(
+                cmd, cwd=work, env=env, stdout=out, stderr=err, timeout=args.timeout, check=False
+            )
+            exit_code = done.returncode
+        except FileNotFoundError as exc:
+            raise HarnessError("claude not found on PATH") from exc
+        except subprocess.TimeoutExpired:
+            exit_code = -1
+    ended = now_utc()
+    events = read_jsonl(raw / "stream.jsonl")
+    init = next((e for e in events if e.get("type") == "system" and e.get("subtype") == "init"), {})
+    session_id = str(init.get("session_id") or "")
+    transcript_path = find_transcript(session_id)
+    if transcript_path:
+        shutil.copy2(transcript_path, raw / "transcript.jsonl")
+    evidence = LiveEvidence(
+        init=init,
+        events=events,
+        transcript=read_jsonl(raw / "transcript.jsonl"),
+        probe=read_jsonl(work / ".sandbox-run" / "probe.jsonl"),
+        gate=gate_summary(plugins_root, session_id),
+        work=work,
+        exit_code=exit_code,
+        plugins=plugins,
+        plugins_root=plugins_root,
+    )
+    final = next((e for e in reversed(events) if e.get("type") == "result"), {})
+    results = []
+    harness_note = ""
+    if not init:
+        stderr_text = (raw / "stderr.txt").read_text(encoding="utf-8", errors="replace")
+        harness_note = (
+            "claude never started a session (no system/init event). Signed in? "
+            f"stderr: {stderr_text[:300]}"
+        )
+    elif final.get("is_error") and final.get("terminal_reason") == "api_error":
+        harness_note = (
+            "claude started but every model call failed (not signed in, out of usage, or offline): "
+            f"{str(final.get('result'))[:200]}"
+        )
+    else:
+        for chk in sc.checks:
+            ok, detail = evaluate(chk, evidence)
+            results.append(
+                {
+                    "kind": chk["kind"],
+                    "level": chk["level"],
+                    "spec": {k: v for k, v in chk.items() if k not in {"kind", "level"}},
+                    "passed": ok,
+                    "detail": redact(detail, [run_dir]),
+                }
+            )
+    required_failed = any(r["level"] == "required" and not r["passed"] for r in results)
+    outcome = "harness_error" if harness_note else ("fail" if required_failed else "pass")
+    record = {
+        "run_id": run_id,
+        "scenario": {"id": sc.id, "title": sc.data.get("title"), "group": sc.group},
+        "outcome": outcome,
+        "harness_note": redact(harness_note, [run_dir]),
+        "plugins": [p.record() for p in plugins],
+        "install": sc.data.get("install", "plugin-dir"),
+        "sandbox_commit": sandbox_commit(),
+        "claude_code_version": init.get("claude_code_version") or claude_version(),
+        "model": init.get("model"),
+        "started": started.isoformat(timespec="seconds"),
+        "ended": ended.isoformat(timespec="seconds"),
+        "claude_exit": exit_code,
+        "turns": final.get("num_turns"),
+        "permission_denials": [
+            d.get("tool_name") for d in final.get("permission_denials") or [] if isinstance(d, dict)
+        ],
+        "loaded_plugins": [p.get("name") for p in init.get("plugins") or [] if isinstance(p, dict)],
+        "plugin_errors": redact(json.dumps(init.get("plugin_errors") or []), [run_dir])[
+            :EXCERPT_LIMIT
+        ],
+        "probe_events": len(evidence.probe),
+        "gate": evidence.gate,
+        "work_base_commit": base_commit,
+        "checks": results,
+        "by": args.by,
+    }
+    # A harness error says nothing about the plugin, so it stays out of results/ (kept in raw/).
+    out_path = (
+        run_dir / "result.json" if outcome == "harness_error" else RESULTS_DIR / f"{run_id}.json"
+    )
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    record["_path"] = redact(
+        str(out_path.relative_to(REPO_ROOT) if out_path.is_relative_to(REPO_ROOT) else out_path)
+    )
+    record["_run_dir"] = str(run_dir)
+    return record
+
+
+def sandbox_commit() -> str:
+    try:
+        sha = run_cmd(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "--short=12", "HEAD"]
+        ).stdout.strip()
+        dirty = run_cmd(
+            [
+                "git",
+                "-C",
+                str(REPO_ROOT),
+                "status",
+                "--porcelain",
+                "--",
+                "project",
+                "scenarios",
+                "scripts",
+                "targets.toml",
+            ]
+        ).stdout.strip()
+        return sha + ("-dirty" if dirty else "")
+    except HarnessError:
+        return "unknown"
+
+
+def find_text(corpus: str, chk: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """(found, missing) needles for a text check."""
+    found, missing = [], []
+    for needle in chk.get("contains", []):
+        (found if needle in corpus else missing).append(needle)
+    pattern = chk.get("regex")
+    if pattern:
+        (found if re.search(pattern, corpus, re.MULTILINE) else missing).append(f"/{pattern}/")
+    return found, missing
+
+
+def evaluate(chk: dict[str, Any], ev: LiveEvidence) -> tuple[bool, str]:
+    kind = chk["kind"]
+    if kind in ("plugin_loaded", "plugin_not_loaded"):
+        listed = [p for p in ev.init.get("plugins") or [] if isinstance(p, dict)]
+        match = [p for p in listed if p.get("name") == chk["plugin"]]
+        if kind == "plugin_not_loaded":
+            return (not match), f"loaded: {[p.get('name') for p in listed]}"
+        if not match:
+            return (
+                False,
+                f"not loaded; loaded: {[p.get('name') for p in listed]}; errors: {ev.init.get('plugin_errors')}",
+            )
+        path = Path(str(match[0].get("path") or ""))
+        source = chk.get("source", "plugin-dir")
+        if source == "marketplace":
+            ok = str(path).startswith(str(ev.plugins_root))
+        else:
+            roots = [p.root for p in ev.plugins if p.name == chk["plugin"]]
+            ok = any(str(path.resolve()) == str(r) for r in roots)
+        errors = [e for e in ev.init.get("plugin_errors") or [] if chk["plugin"] in json.dumps(e)]
+        return ok and not errors, f"path {path}; errors {errors}"
+    if kind == "mcp_server":
+        servers = [s for s in ev.init.get("mcp_servers") or [] if isinstance(s, dict)]
+        hits = [s for s in servers if re.search(chk["server"], str(s.get("name", "")))]
+        want = chk.get("status", "connected")
+        return any(s.get("status") == want for s in hits), f"servers: {servers}"
+    if kind == "probe_count":
+        rows = [r for r in ev.probe if r.get("event") == chk["event"]]
+        if "file" in chk:
+            rows = [r for r in rows if r.get("file") == chk["file"]]
+        if "stop_hook_active" in chk:
+            rows = [r for r in rows if bool(r.get("stop_hook_active")) == chk["stop_hook_active"]]
+        n = len(rows)
+        ok = n >= chk.get("min", 0) and ("max" not in chk or n <= chk["max"])
+        return ok, f"{n} matching probe events"
+    if kind in ("text", "no_text"):
+        corpus = ev.corpus(chk.get("scope", "any"))
+        found, missing = find_text(corpus, chk)
+        if kind == "text":
+            at = corpus.find(found[0]) if found and not found[0].startswith("/") else 0
+            return (
+                not missing,
+                f"missing {missing}; context: {excerpt(corpus, at)!r}"
+                if missing
+                else excerpt(corpus, at),
+            )
+        at = corpus.find(found[0]) if found and not found[0].startswith("/") else 0
+        return not found, f"found {found}: {excerpt(corpus, at)!r}" if found else "none found"
+    if kind == "agent_called":
+        types = [
+            str((u.get("input") or {}).get("subagent_type"))
+            for u in ev.tool_uses()
+            if u.get("name") in ("Agent", "Task")
+        ]
+        return chk["subagent_type"] in types, f"subagents called: {types}"
+    if kind == "tool_called":
+        names = [str(u.get("name")) for u in ev.tool_uses()]
+        hits = [n for n in names if re.search(chk["regex"], n)]
+        return len(hits) >= chk.get("min", 1), f"tools called: {sorted(set(names))}"
+    if kind == "gate_state":
+        fails = check_gate(chk, ev.gate)
+        return not fails, f"gate {ev.gate}; {fails}"
+    if kind == "git_status":
+        out = git(ev.work, "status", "--porcelain", "-z", "--untracked-files=all")
+        changed = {e[3:] for e in out.split("\0") if len(e) > 3}
+        bad = [f for f in chk.get("changed", []) if f not in changed]
+        bad += [f for f in chk.get("unchanged", []) if f in changed]
+        return not bad, f"changed: {sorted(changed)}"
+    if kind == "file_matches":
+        path = ev.work / chk["file"]
+        if not path.is_file():
+            return False, "file missing"
+        text = path.read_text(encoding="utf-8", errors="replace")
+        ok = True
+        if "regex" in chk:
+            ok = ok and re.search(chk["regex"], text, re.MULTILINE) is not None
+        if "not_regex" in chk:
+            ok = ok and re.search(chk["not_regex"], text, re.MULTILINE) is None
+        return ok, excerpt(text)
+    if kind == "exit_ok":
+        return ev.exit_code == 0, f"claude exit {ev.exit_code}"
+    return False, f"unknown check kind {kind}"
+
+
+# --------------------------------------------------------------------------- commands
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    for sc in load_scenarios():
+        replay = "replay" if sc.replays else "      "
+        print(f"{sc.id}  {sc.group:<20} {replay}  {sc.data.get('title', '')}")
+    return EXIT_PASS
+
+
+def cmd_lint(args: argparse.Namespace) -> int:
+    targets = load_targets()
+    problems = lint_targets(targets, args.strict_targets) + lint_scenarios(
+        load_scenarios(), targets
+    )
+    for problem in problems:
+        print(problem)
+    print(f"{len(problems)} problem(s)")
+    return EXIT_FAIL if problems else EXIT_PASS
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    names = args.plugins or list(load_targets().get("plugins", {}))
+    for plugin in resolve_plugins(names, args):
+        print(
+            f"{plugin.name}: {plugin.repo}@{plugin.ref} = {plugin.sha} -> {redact(str(plugin.root))}"
+        )
+    return EXIT_PASS
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    worst = EXIT_PASS
+    for sc in select(load_scenarios(), args.ids):
+        status, messages = replay_scenario(sc, args)
+        print(f"{sc.id:<4} {status}")
+        for msg in messages:
+            print(f"     {msg}")
+        if status == "harness_error":
+            worst = EXIT_HARNESS
+        elif status == "fail" and worst == EXIT_PASS:
+            worst = EXIT_FAIL
+    return worst
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    version = claude_version()
+    if not version:
+        raise HarnessError("claude isn't on PATH; live runs need a signed-in Claude Code")
+    minimum = load_targets().get("runner", {}).get("min_claude_version", "0.0.0")
+    if version_tuple(version) < version_tuple(minimum):
+        raise HarnessError(f"claude {version} is older than {minimum}")
+    worst = EXIT_PASS
+    for sc in select(load_scenarios(), args.ids):
+        for _ in range(args.repeat):
+            record = live_run(sc, args)
+            print(f"{sc.id:<4} {record['outcome']:<13} {record['_path']}")
+            if record["harness_note"]:
+                print(f"     {record['harness_note']}")
+            for chk in record["checks"]:
+                if not chk["passed"]:
+                    print(f"     {chk['level']} {chk['kind']} failed: {chk['detail'][:200]}")
+            if not args.keep:
+                shutil.rmtree(Path(record["_run_dir"]) / "work", ignore_errors=True)
+            if record["outcome"] == "harness_error":
+                worst = EXIT_HARNESS
+            elif record["outcome"] == "fail" and worst == EXIT_PASS:
+                worst = EXIT_FAIL
+    return worst
+
+
+def cmd_open(args: argparse.Namespace) -> int:
+    (sc,) = select(load_scenarios(), [args.id])
+    plugins = resolve_plugins(sc.plugins, args)
+    for plugin in plugins:
+        prewarm(plugin)
+    run_id = new_run_id(sc, plugins)
+    run_dir = sandbox_home() / "work" / run_id
+    work = run_dir / "work"
+    run_dir.mkdir(parents=True)
+    build_work_copy(sc, work)
+    cmd, extra_env = live_command(sc, plugins, "", args.model, interactive=True)
+    env_parts = [f"CLAUDE_CODE_PLUGIN_CACHE_DIR={run_dir / 'plugins-root'}"]
+    env_parts += [f"{k}={v}" for k, v in {**sc.data.get("env", {}), **extra_env}.items()]
+    quoted = " ".join(shlex_quote(c) for c in cmd)
+    print(f"Work copy: {work}\n\nPaste this prompt once the session starts:\n")
+    print(render_prompt(sc))
+    print("Command:\n")
+    print(
+        f"cd {shlex_quote(str(work))} && env -u CLAUDECODE {' '.join(shlex_quote(e) for e in env_parts)} {quoted}"
+    )
+    return EXIT_PASS
+
+
+def shlex_quote(text: str) -> str:
+    import shlex
+
+    return shlex.quote(text)
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    rows = []
+    for path in sorted(RESULTS_DIR.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if args.since and data.get("started", "") < args.since:
+            continue
+        if args.plugin and args.plugin not in [p.get("name") for p in data.get("plugins", [])]:
+            continue
+        rows.append(data)
+    print(f"{'started':<26} {'scen':<5} {'outcome':<14} {'plugin sha':<13} run id")
+    for data in rows:
+        sha = (data.get("plugins") or [{}])[0].get("sha", "")[:12]
+        print(
+            f"{data.get('started', ''):<26} {data['scenario']['id']:<5} {data.get('outcome', ''):<14} {sha:<13} {data.get('run_id')}"
+        )
+    print(f"{len(rows)} run(s)")
+    return EXIT_PASS
+
+
+def cmd_clean(args: argparse.Namespace) -> int:
+    base = sandbox_home() / "work"
+    cutoff = time.time() - args.older_than * 86400
+    removed = 0
+    for run_dir in base.glob("*") if base.is_dir() else []:
+        if run_dir.stat().st_mtime < cutoff:
+            shutil.rmtree(run_dir, ignore_errors=True)
+            removed += 1
+    print(
+        f"removed {removed} run folder(s) older than {args.older_than} day(s) from {redact(str(base))}"
+    )
+    return EXIT_PASS
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    ok = True
+
+    def line(good: bool, text: str) -> None:
+        nonlocal ok
+        ok = ok and good
+        print(("ok    " if good else "FIX   ") + text)
+
+    line(sys.version_info >= (3, 12), f"python {sys.version.split()[0]} (need 3.12+)")
+    for tool in ("git", "uv"):
+        line(shutil.which(tool) is not None, f"{tool} on PATH")
+    version = claude_version()
+    minimum = load_targets().get("runner", {}).get("min_claude_version", "0.0.0")
+    line(
+        bool(version) and version_tuple(version) >= version_tuple(minimum),
+        f"claude {version or 'missing'} (need {minimum}+)",
+    )
+    if version:
+        status = run_cmd(["claude", "auth", "status"], check=False, timeout=60)
+        line(
+            status.returncode == 0,
+            "claude signed in (`claude auth status`)"
+            if status.returncode == 0
+            else "claude not signed in: run `claude` once and sign in yourself",
+        )
+    if os.environ.get("CLAUDECODE"):
+        print(
+            "note  CLAUDECODE is set (you're inside a Claude Code session); the runner unsets it for the session under test"
+        )
+    print(f"note  work copies and plugin checkouts go under {redact(str(sandbox_home()))}")
+    return EXIT_PASS if ok else EXIT_HARNESS
+
+
+def add_plugin_options(parser: argparse.ArgumentParser) -> None:
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--plugin-ref", help="branch or tag of the plugin repo (every plugin the scenario loads)"
+    )
+    group.add_argument("--plugin-sha", help="full commit SHA of the plugin repo")
+    group.add_argument(
+        "--plugin-repo-dir",
+        help="use a local checkout of the plugin repo as it is (records -dirty)",
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="sandbox.py", description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("doctor", help="check this machine can do live runs").set_defaults(
+        func=cmd_doctor
+    )
+    sub.add_parser("list", help="list scenarios").set_defaults(func=cmd_list)
+
+    p = sub.add_parser("lint", help="validate targets.toml and scenarios")
+    p.add_argument("--strict-targets", action="store_true", help="main's rule: ref = main, no sha")
+    p.set_defaults(func=cmd_lint)
+
+    p = sub.add_parser("fetch", help="resolve and cache plugin checkouts")
+    p.add_argument("plugins", nargs="*")
+    add_plugin_options(p)
+    p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("replay", help="replay hook inputs; no model")
+    p.add_argument("ids", nargs="*", help="scenario ids, group names, or all (default)")
+    p.add_argument("--keep", action="store_true", help="keep work copies")
+    add_plugin_options(p)
+    p.set_defaults(func=cmd_replay)
+
+    p = sub.add_parser("run", help="live run with a real claude -p")
+    p.add_argument("ids", nargs="+", help="scenario ids, group names, or all")
+    p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--keep", action="store_true", help="keep the work copy after the run")
+    p.add_argument("--model", help="model for the session (default: claude's own default)")
+    p.add_argument("--timeout", type=int, default=1800, help="seconds per run")
+    p.add_argument("--by", default="agent", choices=["agent", "sean"], help="who ran it")
+    add_plugin_options(p)
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("open", help="build a work copy and print an interactive claude command")
+    p.add_argument("id")
+    p.add_argument("--model")
+    add_plugin_options(p)
+    p.set_defaults(func=cmd_open)
+
+    p = sub.add_parser("report", help="summarise results/runs/")
+    p.add_argument("--since", help="ISO date, e.g. 2026-12-01")
+    p.add_argument("--plugin")
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("clean", help="delete old work copies and raw transcripts")
+    p.add_argument("--older-than", type=int, default=7, help="days (default 7)")
+    p.set_defaults(func=cmd_clean)
+
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except HarnessError as exc:
+        print(f"harness error: {redact(str(exc))}", file=sys.stderr)
+        return EXIT_HARNESS
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,5 @@
+[[step]]
+edit = "src/sandbox_app/summary.py"
+expect_exit = 2
+expect_stderr = ["ruff format --check"]
+expect_no_stderr = ["ruff check:"]

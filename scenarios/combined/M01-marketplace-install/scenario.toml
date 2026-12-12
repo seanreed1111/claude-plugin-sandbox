@@ -1,0 +1,29 @@
+id = "M01"
+title = "real marketplace install at a pinned commit, isolated from the user's own install"
+plugins = ["python-dev-toolkit"]
+max_turns = 8
+install = "marketplace"
+
+[[write]]
+file = "src/sandbox_app/summary.py"
+content = '''
+"""Order summary helpers."""
+
+import json
+from decimal import Decimal
+
+
+def summary(total: Decimal) -> str:
+    return f"Total: {total}"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+source = "marketplace"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["python-dev-toolkit checks failed", "F401"]
+level = "required"

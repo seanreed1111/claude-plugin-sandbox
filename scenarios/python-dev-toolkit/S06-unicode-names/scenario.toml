@@ -1,0 +1,49 @@
+id = "S06"
+title = "Stop names files with accents and spaces correctly"
+plugins = ["python-dev-toolkit"]
+max_turns = 12
+
+[[write]]
+file = "src/sandbox_app/café.py"
+content = '''
+# ruff: noqa: N999
+"""A module with an unusual file name."""
+
+
+def label() -> str:
+    return "ok"
+'''
+
+[[write]]
+file = "src/sandbox_app/two words.py"
+content = '''
+# ruff: noqa: N999
+"""A module with an unusual file name."""
+
+
+def label() -> str:
+    return "ok"
+'''
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "python-dev-toolkit"
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+min = 2
+level = "required"
+
+[[check]]
+kind = "probe_count"
+event = "Stop"
+stop_hook_active = true
+min = 1
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["café.py", "two words.py", "ai-code-validator"]
+level = "required"

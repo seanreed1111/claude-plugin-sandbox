@@ -1,0 +1,73 @@
+# Scenarios
+
+One folder per scenario: `scenarios/<group>/<ID>-<slug>/`, where `<group>` is a plugin name or
+`combined`, and `<ID>` is a letter and two digits (`S` python-dev-toolkit, `C` code-health,
+`X` plugins together, `M` marketplace install). `python3 scripts/sandbox.py lint` checks all of this.
+
+```text
+S02-ruff-unused-import/
+├── scenario.toml   # what to load, what Claude writes, what to check
+├── files/          # optional: copied over the baseline and committed in its first commit
+├── dirty/          # optional: copied over after that commit (uncommitted changes)
+└── replay/         # optional: *.toml replay twins, no model
+```
+
+## scenario.toml
+
+| Key | Meaning |
+| :- | :- |
+| `id`, `title` | required |
+| `plugins` | names from targets.toml; each is passed with `--plugin-dir` |
+| `max_turns` | 1 to 30, default 8. Keep it small: live runs use plan usage |
+| `[[write]]` | `file` and `content`. The runner turns these into the prompt, and replay writes the same bytes |
+| `prompt` | optional; `{writes}` marks where the write instructions go. A plain prompt (no writes) is fine, such as `/code-health:health` |
+| `env` | extra environment for the session, string values |
+| `setup_commands` | argv lists run in the work copy after `uv sync` |
+| `history` | synthetic commits: `[{ file = "...", commits = 12 }]` (the file must exist in `files/`) |
+| `allow_tools` | permission rules added to the default allowed tools for this scenario |
+| `install` | `plugin-dir` (default) or `marketplace` (M01: real install at the resolved commit) |
+| `[[check]]` | one or more checks, each with `kind` and `level` (`required` or `advisory`) |
+
+A run passes when every `required` check passes. Make hook behaviour required, and anything that
+depends on what Claude chooses to do next advisory.
+
+## Check kinds (closed list)
+
+| kind | fields | passes when |
+| :- | :- | :- |
+| `plugin_loaded` | `plugin`, `source` (`plugin-dir` default, or `marketplace`) | listed in `system/init` from the expected path, with no plugin errors |
+| `plugin_not_loaded` | `plugin` | not listed |
+| `mcp_server` | `server` (regex), `status` (default `connected`) | a matching server has that status |
+| `probe_count` | `event` (`PostToolUse`/`Stop`), `file`, `stop_hook_active`, `min`, `max` | the probe hook saw that many matching events |
+| `text` / `no_text` | `contains` (list), `regex`, `scope` (`any`/`main`/`subagent`) | all appear / none appear in the stream and transcript |
+| `agent_called` | `subagent_type` | Claude called that subagent |
+| `tool_called` | `regex`, `min` (default 1) | at least `min` tool calls match |
+| `gate_state` | `edited_min`, `edited_max`, `reviewed` | python-dev-toolkit's gate state for the session |
+| `git_status` | `changed`, `unchanged` (path lists) | the work copy's git status agrees |
+| `file_matches` | `file`, `regex`, `not_regex` | the file's final content agrees |
+| `exit_ok` | none | `claude -p` exited 0 |
+
+A new kind is a runner change, in its own pull request.
+
+## Replay twins
+
+`replay/<name>.toml` runs the plugin's hook script (default `hooks/gate.py`) on a fresh work copy:
+
+```toml
+[[step]]
+edit = "src/sandbox_app/summary.py"   # write that [[write]] file, then `gate.py edit` with a Write payload
+expect_exit = 2
+expect_stderr = ["F401"]
+
+[[step]]
+stop = true                           # `gate.py stop`; add stop_hook_active = true for the second Stop
+expect_stdout_json = { decision = "block" }
+
+[expect_gate]
+edited = 1
+reviewed = false
+```
+
+Other steps: `command = ["git", "commit", "-qm", "x"]` runs in the work copy; `args` + `payload`
+calls the script with any input (`{abs:<path>}`, `{session}` and `{cwd}` are filled in). Other
+expectations: `expect_no_stderr`, `expect_stdout` (also searched inside JSON), `expect_stdout_empty`.

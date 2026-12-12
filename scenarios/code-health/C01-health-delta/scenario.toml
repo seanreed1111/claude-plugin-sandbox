@@ -1,0 +1,27 @@
+id = "C01"
+title = "/code-health:health reports the uncommitted change that made messy.py worse"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+prompt = "/code-health:health"
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["messy.py"]
+level = "required"
