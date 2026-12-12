@@ -409,7 +409,7 @@ One file, Python 3.12+ standard library only (`tomllib`, `subprocess`, `json`, `
 | `list` | prints scenarios, their group and whether they have a replay twin | no |
 | `lint [--strict-targets]` | validates `targets.toml` and every scenario and replay file against the closed lists above; `--strict-targets` adds main's rule (CI runs it) | no |
 | `fetch [--plugin-ref R \| --plugin-sha S]` | resolves and caches plugin checkouts; prints the SHAs | no |
-| `replay [IDS \| --all] [--plugin-ref …]` | replay layer | no |
+| `replay [IDS] [--plugin-ref …] [--keep]` | replay layer (all scenarios when no IDS) | no |
 | `run IDS [--plugin-ref …] [--repeat N] [--keep]` | live layer | yes |
 | `open ID [--plugin-ref …]` | builds a work copy and prints the exact interactive `claude` command, for Sean to watch a run | yes, to use it |
 | `report [--since DATE] [--plugin NAME]` | table of results from `results/runs/` | no |
