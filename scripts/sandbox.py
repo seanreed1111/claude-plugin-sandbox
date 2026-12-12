@@ -123,6 +123,44 @@ class HarnessError(Exception):
 # --------------------------------------------------------------------------- small helpers
 
 
+def _in_uv_managed_python(path: str) -> bool:
+    return "\\uv\\python\\" in path.lower().replace("/", "\\")
+
+
+def windows_guard(*, needs_python3: bool) -> None:
+    """Keep a run from starting something Windows will block, before it starts.
+
+    On Sean's Windows computer, Smart App Control blocks the CPython that uv downloads itself
+    (its libcrypto DLL is unsigned) and shows a "cannot verify python.exe" popup, and `python3`
+    is the Microsoft Store stub, so the plugin's hooks and the probe hook never run. This points
+    uv at the Python running this script (so `uv sync` never fetches its own) and refuses to
+    start a live session while `python3` is the stub. Does nothing on other systems.
+    """
+    if os.name != "nt":
+        return
+    fix = (
+        "Run it through scripts/sandbox.ps1, or see .claude/skills/run-live-tests-on-seans-windows."
+    )
+    if _in_uv_managed_python(sys.executable):
+        raise HarnessError(
+            f"this script is running on a Python that uv downloaded ({sys.executable}), which Windows blocks. {fix}"
+        )
+    chosen = os.environ.get("UV_PYTHON", "")
+    if chosen and _in_uv_managed_python(chosen):
+        raise HarnessError(
+            f"UV_PYTHON points at a Python that uv downloaded ({chosen}), which Windows blocks. {fix}"
+        )
+    os.environ.setdefault("UV_PYTHON", sys.executable)
+    os.environ.setdefault("UV_PYTHON_PREFERENCE", "only-system")
+    os.environ.setdefault("UV_PYTHON_DOWNLOADS", "never")
+    if needs_python3:
+        found = shutil.which("python3")
+        if not found or "windowsapps" in found.lower():
+            raise HarnessError(
+                f"`python3` is {found or 'missing'}, the Microsoft Store stub, so the plugin's hooks would not run. {fix}"
+            )
+
+
 def sandbox_home() -> Path:
     return Path(os.environ.get("SANDBOX_HOME") or Path.home() / ".cache" / "claude-plugin-sandbox")
 
@@ -535,8 +573,10 @@ def build_work_copy(sc: Scenario, work: Path) -> None:
     copy_overlay(sc.folder / "dirty", work)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
+    venv_python = ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
     for command in sc.data.get("setup_commands", []):
-        run_cmd(list(command), cwd=work, env=env, timeout=900)
+        argv = [str(part).replace("{venv_python}", venv_python) for part in command]
+        run_cmd(argv, cwd=work, env=env, timeout=900)
 
 
 def new_run_id(sc: Scenario, plugins: list[Plugin]) -> str:
@@ -734,6 +774,8 @@ class LiveEvidence:
     def corpus(self, scope: str = "any") -> str:
         parts: list[str] = []
         for ev in self.events:
+            if ev.get("type") == "system" and ev.get("subtype") == "init":
+                continue  # a list of what is available (agents, skills), not what happened
             sub = bool(ev.get("parent_tool_use_id"))
             if scope == "any" or (scope == "subagent") == sub:
                 parts += strings_in(ev)
@@ -1009,7 +1051,8 @@ def evaluate(chk: dict[str, Any], ev: LiveEvidence) -> tuple[bool, str]:
     if kind == "probe_count":
         rows = [r for r in ev.probe if r.get("event") == chk["event"]]
         if "file" in chk:
-            rows = [r for r in rows if r.get("file") == chk["file"]]
+            want = chk["file"].replace("\\", "/")
+            rows = [r for r in rows if str(r.get("file") or "").replace("\\", "/") == want]
         if "stop_hook_active" in chk:
             rows = [r for r in rows if bool(r.get("stop_hook_active")) == chk["stop_hook_active"]]
         n = len(rows)
@@ -1095,6 +1138,7 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
 
 def cmd_replay(args: argparse.Namespace) -> int:
+    windows_guard(needs_python3=False)
     worst = EXIT_PASS
     for sc in select(load_scenarios(), args.ids):
         status, messages = replay_scenario(sc, args)
@@ -1109,6 +1153,7 @@ def cmd_replay(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
+    windows_guard(needs_python3=True)
     version = claude_version()
     if not version:
         raise HarnessError("claude isn't on PATH; live runs need a signed-in Claude Code")
@@ -1135,6 +1180,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_open(args: argparse.Namespace) -> int:
+    windows_guard(needs_python3=True)
     (sc,) = select(load_scenarios(), [args.id])
     plugins = resolve_plugins(sc.plugins, args)
     for plugin in plugins:
@@ -1210,6 +1256,12 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     line(sys.version_info >= (3, 12), f"python {sys.version.split()[0]} (need 3.12+)")
     for tool in ("git", "uv"):
         line(shutil.which(tool) is not None, f"{tool} on PATH")
+    if os.name == "nt":
+        try:
+            windows_guard(needs_python3=True)
+            line(True, "windows: uv pinned to this Python, python3 is not the Store stub")
+        except HarnessError as exc:
+            line(False, f"windows: {redact(str(exc))}")
     version = claude_version()
     minimum = load_targets().get("runner", {}).get("min_claude_version", "0.0.0")
     line(

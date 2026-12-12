@@ -3,7 +3,7 @@ title = "a project without pytest skips the test step instead of failing"
 plugins = ["python-dev-toolkit"]
 max_turns = 8
 env = { UV_NO_SYNC = "1" }
-setup_commands = [["uv", "pip", "uninstall", "--quiet", "--python", ".venv/bin/python", "pytest"]]
+setup_commands = [["uv", "pip", "uninstall", "--quiet", "--python", "{venv_python}", "pytest"]]
 
 [[write]]
 file = "src/sandbox_app/rounding.py"
