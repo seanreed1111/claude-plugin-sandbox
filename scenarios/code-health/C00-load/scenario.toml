@@ -1,8 +1,11 @@
 id = "C00"
 title = "code-health loads and its codehealth MCP server connects"
 plugins = ["code-health"]
-max_turns = 3
-prompt = "Reply with the word ready and nothing else. Don't use any tools."
+max_turns = 8
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# `claude -p` reports the server as `pending` in system/init when it is still starting, and says
+# nothing later. So the scenario makes one cheap call: a tool answering proves the server connected.
+prompt = "Call the codehealth MCP server's list_hotspots tool once, then reply with the word ready."
 
 [[check]]
 kind = "plugin_loaded"
@@ -13,4 +16,9 @@ level = "required"
 kind = "mcp_server"
 server = "codehealth"
 status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth"
 level = "required"
