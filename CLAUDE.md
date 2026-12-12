@@ -19,6 +19,16 @@ Full design: docs/intent.md.
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
   don't report a plugin bug).
 
+## On Sean's Windows computer (including Remote Control sessions)
+- Before any live run, load the `run-live-tests-on-seans-windows` skill
+  (`.claude/skills/run-live-tests-on-seans-windows/SKILL.md`). Plain `python3 scripts/sandbox.py run`
+  fails here: `python3` is the Microsoft Store stub, and uv's own downloaded Python is blocked by
+  Smart App Control. The skill has the PowerShell environment that works (Sean's installed Python 3.14).
+- A popup saying "cannot verify python.exe" means Smart App Control blocked something. Stop your
+  runs, read the CodeIntegrity event log (command in the skill), and tell Sean which file it was.
+  Never disable or work around Smart App Control, or install another Python to dodge it.
+- Windows-only harness failures are listed in the skill. Don't report them as plugin bugs.
+
 ## Hard rules
 - Never judge plugin hooks from your own session. A Claude Duet thread or a cloud session doesn't load
   repo hooks or the plugin under test. Only the runner's `claude -p` counts.
