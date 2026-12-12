@@ -1,0 +1,98 @@
+{
+  "run_id": "20261212T170815Z-C02-abe5a42-fbe7",
+  "scenario": {
+    "id": "C02",
+    "title": "/code-health:hotspots ranks a file with many commits first",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:08:20+00:00",
+  "ended": "2026-12-12T17:08:34+00:00",
+  "claude_exit": 0,
+  "turns": 7,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "7a52a8919c27a8b1b2a940a2f99b491ece3d6c07",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "Permission for this tool use was denied"
+        ]
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth"
+      },
+      "passed": true,
+      "detail": "tools called: ['Read', 'Skill', 'mcp__plugin_code-health_codehealth__change_coupling', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "messy.py"
+        ]
+      },
+      "passed": true,
+      "detail": "in_percent\":30,\"commits_analysed\":13,\"pairs\":[],\"changed_without_tests\":[{\"source\":\"src/sandbox_app/messy.py\",\"test\":null,\"source_commits\":13,\"commits_without_test\":13},{\"source\":\".claude/probe.py\",\"test\":null,\"source_commits\":1,\"commits_without_test\":1}],\"summary\":\"0 coupled pairs since 12 months ago.\\n2 source files changed without their tests; top:\\n- `src/sandbox_app/messy.py`: 13 of 13 commit"
+    }
+  ],
+  "by": "agent"
+}

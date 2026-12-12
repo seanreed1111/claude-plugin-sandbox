@@ -1,0 +1,224 @@
+{
+  "run_id": "20261212T171308Z-C09-abe5a42-6be6",
+  "scenario": {
+    "id": "C09",
+    "title": "change_coupling finds files that change together and sources changed without their tests, and honours path, min_shared and min_percent",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:13:16+00:00",
+  "ended": "2026-12-12T17:13:27+00:00",
+  "claude_exit": 0,
+  "turns": 4,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "1d12e60ab124dbc6560c4a3c1def42d5ed78326f",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__change_coupling",
+        "min": 3
+      },
+      "passed": true,
+      "detail": "tools called: ['mcp__plugin_code-health_codehealth__change_coupling']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"path\":null,\"min_shared\":5,\"min_percent\":30,\"commits_analysed\":34"
+        ]
+      },
+      "passed": true,
+      "detail": "ache\\\\claude-plugin-sandbox\\\\work\\\\20261212T171308Z-C09-abe5a42-6be6\\\\work\",\"since\":\"12 months ago\",\"path\":null,\"min_shared\":5,\"min_percent\":30,\"commits_analysed\":34,\"pairs\":[{\"a\":\"src/sandbox_app/invoicing.py\",\"b\":\"src/sandbox_app/orders.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/shipping.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"a\":\"src/sandbox_app/invoicing.py\",\"b\":\"src/sandbox_app/orders.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100"
+        ]
+      },
+      "passed": true,
+      "detail": "\"since\":\"12 months ago\",\"path\":null,\"min_shared\":5,\"min_percent\":30,\"commits_analysed\":34,\"pairs\":[{\"a\":\"src/sandbox_app/invoicing.py\",\"b\":\"src/sandbox_app/orders.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/shipping.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/export.py\",\"b\":\"src/san"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"a\":\"src/sandbox_app/shipping.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100"
+        ]
+      },
+      "passed": true,
+      "detail": ".py\",\"b\":\"src/sandbox_app/orders.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/shipping.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/export.py\",\"b\":\"src/sandbox_app/report.py\",\"shared_commits\":6,\"commits_a\":6,\"commits_b\":14,\"percent\":60}],\"changed_without_tests\":[{\"source\":\"src/sandbox"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"a\":\"src/sandbox_app/export.py\",\"b\":\"src/sandbox_app/report.py\",\"shared_commits\":6,\"commits_a\":6,\"commits_b\":14,\"percent\":60"
+        ]
+      },
+      "passed": true,
+      "detail": "ing.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/export.py\",\"b\":\"src/sandbox_app/report.py\",\"shared_commits\":6,\"commits_a\":6,\"commits_b\":14,\"percent\":60}],\"changed_without_tests\":[{\"source\":\"src/sandbox_app/report.py\",\"test\":null,\"source_commits\":14,\"commits_without_test\":14},{\"source\":\"src/sandbox_app/invoicing.py\",\"test\":nul"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"min_shared\":5(?:(?!\"repo\":)[^\\n])*\"a\":\"src/sandbox_app/notes\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"source\":\"src/sandbox_app/pricing.py\",\"test\":\"tests/test_pricing.py\",\"source_commits\":7,\"commits_without_test\":6"
+        ]
+      },
+      "passed": true,
+      "detail": ":7},{\"source\":\"src/sandbox_app/orders.py\",\"test\":null,\"source_commits\":7,\"commits_without_test\":7},{\"source\":\"src/sandbox_app/pricing.py\",\"test\":\"tests/test_pricing.py\",\"source_commits\":7,\"commits_without_test\":6},{\"source\":\"src/sandbox_app/export.py\",\"test\":null,\"source_commits\":6,\"commits_without_test\":6},{\"source\":\"src/sandbox_app/notes.py\",\"test\":null,\"source_commits\":3,\"commits_without_test\":"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"source\":\"src/sandbox_app/report.py\",\"test\":null,\"source_commits\":14,\"commits_without_test\":14"
+        ]
+      },
+      "passed": true,
+      "detail": "report.py\",\"shared_commits\":6,\"commits_a\":6,\"commits_b\":14,\"percent\":60}],\"changed_without_tests\":[{\"source\":\"src/sandbox_app/report.py\",\"test\":null,\"source_commits\":14,\"commits_without_test\":14},{\"source\":\"src/sandbox_app/invoicing.py\",\"test\":null,\"source_commits\":7,\"commits_without_test\":7},{\"source\":\"src/sandbox_app/orders.py\",\"test\":null,\"source_commits\":7,\"commits_without_test\":7},{\"source\":\""
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"source\":\"src/sandbox_app/shipping\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"path\":\"src/sandbox_app/report.py\",\"min_shared\":5"
+        ]
+      },
+      "passed": true,
+      "detail": "ache\\\\claude-plugin-sandbox\\\\work\\\\20261212T171308Z-C09-abe5a42-6be6\\\\work\",\"since\":\"12 months ago\",\"path\":\"src/sandbox_app/report.py\",\"min_shared\":5,\"min_percent\":30,\"commits_analysed\":34,\"pairs\":[{\"a\":\"src/sandbox_app/export.py\",\"b\":\"src/sandbox_app/report.py\",\"shared_commits\":6,\"commits_a\":6,\"commits_b\":14,\"percent\":60}],\"changed_without_tests\":[{\"source\":\"src/sandbox_app/report.py\",\"test\":null"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/report\\.py\",\"min_shared\"(?:(?!\"repo\":)[^\\n])*\"a\":\"src/sandbox_app/(invoicing|shipping)\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"min_shared\":2,\"min_percent\":90",
+          "\"a\":\"src/sandbox_app/notes.py\",\"b\":\"src/sandbox_app/tags.py\",\"shared_commits\":3"
+        ]
+      },
+      "passed": true,
+      "detail": "-plugin-sandbox\\\\work\\\\20261212T171308Z-C09-abe5a42-6be6\\\\work\",\"since\":\"12 months ago\",\"path\":null,\"min_shared\":2,\"min_percent\":90,\"commits_analysed\":34,\"pairs\":[{\"a\":\"src/sandbox_app/invoicing.py\",\"b\":\"src/sandbox_app/orders.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":7,\"percent\":100},{\"a\":\"src/sandbox_app/shipping.py\",\"b\":\"tests/test_shipping.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"min_percent\":90(?:(?!\"repo\":)[^\\n])*\"a\":\"src/sandbox_app/export\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "notes.py",
+          "tags.py"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "_app/export.py\",\"test\":null,\"source_commits\":6,\"commits_without_test\":6},{\"source\":\"src/sandbox_app/notes.py\",\"test\":null,\"source_commits\":3,\"commits_without_test\":3},{\"source\":\"src/sandbox_app/tags.py\",\"test\":null,\"source_commits\":3,\"commits_without_test\":3},{\"source\":\".claude/probe.py\",\"test\":null,\"source_commits\":1,\"commits_without_test\":1}],\"summary\":\"3 coupled pairs since 12 months ago.\\n- `s"
+    }
+  ],
+  "by": "agent"
+}

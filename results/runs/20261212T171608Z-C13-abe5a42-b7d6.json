@@ -1,0 +1,198 @@
+{
+  "run_id": "20261212T171608Z-C13-abe5a42-b7d6",
+  "scenario": {
+    "id": "C13",
+    "title": "/code-health:health runs the review skill: delta first, then detail on the worst file, fixes suggested but not applied",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:16:10+00:00",
+  "ended": "2026-12-12T17:16:23+00:00",
+  "claude_exit": 0,
+  "turns": 7,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "3a58aecccdd4d5dc6a9b9912e2cb607767d533be",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "Permission for this tool use was denied"
+        ]
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "^Skill$"
+      },
+      "passed": true,
+      "detail": "tools called: ['Read', 'Skill', 'mcp__plugin_code-health_codehealth__delta_review']"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__delta_review"
+      },
+      "passed": true,
+      "detail": "tools called: ['Read', 'Skill', 'mcp__plugin_code-health_codehealth__delta_review']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"target\":\"worktree\",\"verdict\":\"fail\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD96ivfopJpc5vDstSj\nmessage\nassistant\ntool_use\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nSkill\ncode-health:code-health-review\ndirect\nstandard\nglobal\nstandard\n578c2b54-3310-4451-b0ea-e56c0e402c23\nfd683868-41b3-44a3-bd60-febbca0f014c\n2026-12-12T17:16:14.341Z\nreq_011ChxD96akDuFG4CwdXUQ5e\ncode-health:code-health-review\nuser\nuser\ntool_result\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nLaun"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"kind\":\"deep_nesting\",\"function\":\"order_total\"",
+          "\"kind\":\"many_arguments\",\"function\":\"label\""
+        ]
+      },
+      "passed": true,
+      "detail": "p/totals.py\",\"old_path\":null,\"status\":\"modified\",\"score_before\":10,\"score_after\":9,\"smells_added\":[{\"kind\":\"deep_nesting\",\"function\":\"order_total\",\"line\":4,\"metric\":\"nesting\",\"value\":4,\"threshold\":4,\"severity\":\"warn\",\"penalty\":1}],\"smells_fixed\":[],\"smells_worse\":[],\"functions_worse\":[{\"function\":\"order_total\",\"metric\":\"nesting\",\"before\":0,\"after\":4},{\"function\":\"order_total\",\"metric\":\"arguments\","
+    },
+    {
+      "kind": "file_matches",
+      "level": "required",
+      "spec": {
+        "file": "src/sandbox_app/totals.py",
+        "regex": "if tax_percent > 10:"
+      },
+      "passed": true,
+      "detail": "\"\"\"Order totals.\"\"\"\n\n\ndef order_total(prices: list[int], tax_percent: int, express: bool = False, region: str = \"us\") -> int:\n    \"\"\"Sum of the prices plus tax and shipping.\"\"\"\n    subtotal = sum(prices)\n    total = subtotal + subtotal * tax_percent // 100\n    if express:\n        if region == \"us\":\n            if subtotal > 100:\n                if tax_percent > 10:\n                    total += 5\n "
+    },
+    {
+      "kind": "file_matches",
+      "level": "required",
+      "spec": {
+        "file": "src/sandbox_app/labels.py",
+        "regex": "material: str, language: str"
+      },
+      "passed": true,
+      "detail": "\"\"\"Product labels.\"\"\"\n\n\ndef label(sku: str, name: str, size: str, color: str, material: str, language: str) -> str:\n    \"\"\"Shelf label for a product.\"\"\"\n    return f\"{sku}: {name} ({size}, {color}, {material}, {language})\"\n"
+    },
+    {
+      "kind": "tool_called",
+      "level": "advisory",
+      "spec": {
+        "regex": "codehealth__code_health_review"
+      },
+      "passed": false,
+      "detail": "tools called: ['Read', 'Skill', 'mcp__plugin_code-health_codehealth__delta_review']"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "order_total",
+          "label"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "us\":\"modified\",\"score_before\":10,\"score_after\":9,\"smells_added\":[{\"kind\":\"deep_nesting\",\"function\":\"order_total\",\"line\":4,\"metric\":\"nesting\",\"value\":4,\"threshold\":4,\"severity\":\"warn\",\"penalty\":1}],\"smells_fixed\":[],\"smells_worse\":[],\"functions_worse\":[{\"function\":\"order_total\",\"metric\":\"nesting\",\"before\":0,\"after\":4},{\"function\":\"order_total\",\"metric\":\"arguments\",\"before\":2,\"after\":4}],\"verdict\":\""
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)guard clause|early return|extract|dataclass|pydantic model|parameter object",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD96ivfopJpc5vDstSj\nmessage\nassistant\ntool_use\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nSkill\ncode-health:code-health-review\ndirect\nstandard\nglobal\nstandard\n578c2b54-3310-4451-b0ea-e56c0e402c23\nfd683868-41b3-44a3-bd60-febbca0f014c\n2026-12-12T17:16:14.341Z\nreq_011ChxD96akDuFG4CwdXUQ5e\ncode-health:code-health-review\nuser\nuser\ntool_result\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nLaun"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)fail",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD96ivfopJpc5vDstSj\nmessage\nassistant\ntool_use\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nSkill\ncode-health:code-health-review\ndirect\nstandard\nglobal\nstandard\n578c2b54-3310-4451-b0ea-e56c0e402c23\nfd683868-41b3-44a3-bd60-febbca0f014c\n2026-12-12T17:16:14.341Z\nreq_011ChxD96akDuFG4CwdXUQ5e\ncode-health:code-health-review\nuser\nuser\ntool_result\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nLaun"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)\\btests?\\b",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD96ivfopJpc5vDstSj\nmessage\nassistant\ntool_use\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nSkill\ncode-health:code-health-review\ndirect\nstandard\nglobal\nstandard\n578c2b54-3310-4451-b0ea-e56c0e402c23\nfd683868-41b3-44a3-bd60-febbca0f014c\n2026-12-12T17:16:14.341Z\nreq_011ChxD96akDuFG4CwdXUQ5e\ncode-health:code-health-review\nuser\nuser\ntool_result\ntoolu_014hvtnqkn5qHSEzMMp1oyEu\nLaun"
+    }
+  ],
+  "by": "agent"
+}
