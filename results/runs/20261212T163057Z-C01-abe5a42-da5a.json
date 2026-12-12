@@ -1,0 +1,89 @@
+{
+  "run_id": "20261212T163057Z-C01-abe5a42-da5a",
+  "scenario": {
+    "id": "C01",
+    "title": "/code-health:health reports the uncommitted change that made messy.py worse",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "d862ab25521c-dirty",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T16:31:00+00:00",
+  "ended": "2026-12-12T16:31:13+00:00",
+  "claude_exit": 0,
+  "turns": 5,
+  "permission_denials": [
+    "Skill"
+  ],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "dcb06d990d8d1d321353ad9b6c905c0e268ebc9b",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth"
+      },
+      "passed": true,
+      "detail": "tools called: ['Read', 'Skill', 'ToolSearch', 'mcp__plugin_code-health_codehealth__delta_review']"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "messy.py"
+        ]
+      },
+      "passed": true,
+      "detail": "HEAD and main\",\"target\":\"worktree\",\"verdict\":\"fail\",\"gate\":\"warn\",\"files\":[{\"path\":\"src/sandbox_app/messy.py\",\"old_path\":null,\"status\":\"modified\",\"score_before\":10,\"score_after\":9,\"smells_added\":[{\"kind\":\"complex_method\",\"function\":\"status_label\",\"line\":4,\"metric\":\"cyclomatic\",\"value\":11,\"threshold\":9,\"severity\":\"warn\",\"penalty\":1}],\"smells_fixed\":[],\"smells_worse\":[],\"functions_worse\":[{\"function"
+    }
+  ],
+  "by": "agent"
+}
