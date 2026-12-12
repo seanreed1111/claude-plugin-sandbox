@@ -17,6 +17,7 @@ python3 scripts/sandbox.py run S00 S02 S07 C00 --by sean
 python3 scripts/sandbox.py run S02 --plugin-ref my-fix-branch
 python3 scripts/sandbox.py open S07        # build a work copy and watch it interactively
 python3 scripts/sandbox.py report
+python3 scripts/sandbox.py clean --dry-run # what clean would delete (old runs, their sessions, old checkouts)
 ```
 
 Live runs need a signed-in Claude Code (v2.1.324 or newer) on the machine running them, and use

@@ -16,6 +16,8 @@ Full design: docs/intent.md.
   says `--model`.
 - A plugin branch or commit: add `--plugin-ref <branch>` or `--plugin-sha <sha>`. No sandbox branch needed.
 - A local plugin checkout with uncommitted changes: `--plugin-repo-dir <path>` (results say `dirty`).
+- Tidy up with `python3 scripts/sandbox.py clean` (old run folders, their Claude Code session files,
+  unused plugin checkouts); add `--dry-run` first to see the list. It never touches other projects.
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
   don't report a plugin bug).
 
