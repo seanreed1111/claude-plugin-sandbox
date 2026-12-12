@@ -396,6 +396,21 @@ code-health (`scenarios/code-health/`):
 | C00 load | nothing | `plugin_loaded` code-health; `mcp_server` codehealth `connected` |
 | C01 delta | `files/` commits a simple `messy.py`; `dirty/` makes it deeply nested; prompt `/code-health:health` | `tool_called` regex `mcp__.*codehealth`; `text` "messy.py" |
 | C02 hotspots | `history = [{ file = "src/sandbox_app/messy.py", commits = 12 }]`; prompt `/code-health:hotspots` | `tool_called` codehealth; `text` "messy.py" |
+| C03 review smells | `files/`: one module per smell kind (`catalog_*.py`) and a test with 9 asserts | each smell's `kind`, `function`, line and value in the tool result; clean file scores 10; worst file first |
+| C04 review ref | committed brain method, refactored in `dirty/` | working tree scores 10, `ref = "HEAD"` scores 7, `limit` returns one file but counts all |
+| C05 delta improves | the same refactor | `verdict` pass, 7 to 10, `smells_fixed` lists the brain method |
+| C06 delta staged | two files worsened, only one staged (`git add` in `setup_commands`) | `staged` sees one file, the default sees both |
+| C07 delta edge cases | a file that stopped parsing, a new untracked file with a smell, a `git mv` rename | fail with no score after, warn for the new file, pass for the rename (`old_path`) |
+| C08 hotspot ranking | `history` on a messy, a clean and a renamed file, an untouched messy file, a 31-file bulk commit | rank order, rename followed, bulk skipped, `path_glob` and `since` |
+| C09 coupling | `history` with `files = [...]` pairs, a source changed without its test | pairs and percents, `changed_without_tests`, `path`, `min_shared`, `min_percent` |
+| C10 tool errors | wrong inputs on the plain baseline | `CH002`, `CH004` with their fix; an empty path match is not an error |
+| C11 config applies | `[tool.codehealth]` appended to `pyproject.toml` by `setup_commands` | echoed threshold, excluded files absent, `hotspot_window` used |
+| C12 config typo | an unknown key in `[tool.codehealth]` | `CH003` names the key; no scores |
+| C13 skill review | `/code-health:health` on two worsened files | `Skill` allowed and not denied, delta first, files untouched; detail call and fixes advisory |
+| C14 skill triage | `/code-health:hotspots` on a hotspot coupled across modules with no tests | `Skill` allowed and not denied, hotspot numbers, files untouched; the three-target prose advisory |
+| C15 hotspot trend | `baseline_days_ago` and dated `history` with an `overlay` | `trend` up, down, flat and new; a file with no commit in the window is not listed |
+
+Every code-health scenario checks the tool result (compact JSON in the stream), never Claude's wording, for the required checks. A scenario that needs a skill allows it in `allow_tools` (`Skill(code-health:hotspot-triage)`) and has a required `no_text` for "Permission for this tool use was denied": the run has nobody to approve a prompt, so a denied `Skill` call looks like a call and a pass.
 
 combined (`scenarios/combined/`):
 

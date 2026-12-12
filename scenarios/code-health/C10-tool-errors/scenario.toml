@@ -1,0 +1,59 @@
+id = "C10"
+title = "Bad input comes back as a coded tool error with a fix (CH002, CH004), and the server keeps working"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# The plain baseline repo is enough: the inputs are wrong, not the code.
+prompt = "Call the codehealth MCP server's tools three times, one after the other, and do not retry any of them. Call 1: delta_review with base \"no-such-branch\". Call 2: list_hotspots with since \"not a real date\". Call 3: code_health_review with paths [\"nope/missing.py\"]. For each call, say whether it returned an error and quote the error code and the suggested fix if there was one."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__"
+min = 3
+level = "required"
+
+# Call 1: a ref git can't resolve, reported with its code, the git command and the fix.
+[[check]]
+kind = "text"
+contains = ["CH002", "no-such-branch", "Check that the ref or path exists"]
+level = "required"
+
+# Call 2: a date git can't read would silently mean "now", so it is refused.
+[[check]]
+kind = "text"
+contains = ["CH004", "not a real date", "Use a git date such as"]
+level = "required"
+
+# Call 3: a path that matches nothing is not an error; it returns an empty result.
+[[check]]
+kind = "text"
+regex = '"files_analysed":0,"average_score":null'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["No Python files matched"]
+level = "required"
+
+# Failures must not look like a broken server or a crash.
+[[check]]
+kind = "no_text"
+regex = "Traceback|unexpected error|Internal error"
+level = "required"
+
+[[check]]
+kind = "text"
+regex = "(?s)CH002.*CH004|CH004.*CH002"
+scope = "main"
+level = "advisory"

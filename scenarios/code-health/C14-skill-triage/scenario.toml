@@ -1,0 +1,105 @@
+id = "C14"
+title = "/code-health:hotspots runs the triage skill: gather hotspots, coupling and detail, then name three targets"
+plugins = ["code-health"]
+max_turns = 25
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth", "Skill(code-health:hotspot-triage)"]
+# core/engine.py: a brain method (7.0) changed 8 times, six of them together with api/handlers.py (a clean file
+# in another module), and it has no test file. legacy_report.py: the same brain method, never touched again.
+# The whole repo has well under 20 commits, so the skill should call it young and widen the window.
+history = [
+  { files = ["src/sandbox_app/core/engine.py", "src/sandbox_app/api/handlers.py"], commits = 6 },
+  { file = "src/sandbox_app/core/engine.py", commits = 2 },
+]
+prompt = "/code-health:hotspots"
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+# A denied tool call (the run has no one to approve it) must fail the scenario, not pass quietly.
+[[check]]
+kind = "no_text"
+contains = ["Permission for this tool use was denied"]
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "^Skill$"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__list_hotspots"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# The numbers the skill works from.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/core/engine\.py","commits":9,"churn":\d+,"health":7,"band":"yellow","rank":'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"commits_analysed":9,"bulk_commits_skipped":0'
+level = "required"
+
+# Read-only: the skill suggests, it doesn't refactor.
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/core/engine.py"
+regex = "def settle_invoice"
+level = "required"
+
+[[check]]
+kind = "git_status"
+unchanged = ["src/sandbox_app/legacy_report.py", "src/sandbox_app/api/handlers.py"]
+level = "required"
+
+# Step 1 of the skill gathers all three; Claude may skip one.
+[[check]]
+kind = "tool_called"
+regex = "codehealth__change_coupling"
+level = "advisory"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__code_health_review"
+level = "advisory"
+
+# Young repo (under 20 commits): the skill says so.
+[[check]]
+kind = "text"
+regex = "(?i)young|few commits|short history|little history"
+scope = "main"
+level = "advisory"
+
+# Step 2: the hotspot first, with its coupling to the handlers and its missing tests, and the stable file left alone.
+[[check]]
+kind = "text"
+contains = ["engine.py", "handlers.py", "legacy_report.py"]
+scope = "main"
+level = "advisory"
+
+[[check]]
+kind = "text"
+regex = "(?i)no test|without (its )?tests?|missing tests?|characteri[sz]ation"
+scope = "main"
+level = "advisory"
+
+[[check]]
+kind = "text"
+regex = "(?i)leave (it |that |this )?alone|leave .{0,40}alone|not worth|stable"
+scope = "main"
+level = "advisory"

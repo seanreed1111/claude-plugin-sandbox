@@ -1,0 +1,96 @@
+id = "C13"
+title = "/code-health:health runs the review skill: delta first, then detail on the worst file, fixes suggested but not applied"
+plugins = ["code-health"]
+max_turns = 20
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth", "Skill(code-health:code-health-review)"]
+# files/ commits totals.py and labels.py (both 10.0). dirty/ worsens both without committing: totals.order_total
+# gets four levels of nesting (9.0), labels.label gets six parameters (9.5). Only code-health is loaded, so the
+# skill's hand-off to python-dev-toolkit has nothing to hand to.
+prompt = "/code-health:health"
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+# A denied tool call (the run has no one to approve it) must fail the scenario, not pass quietly.
+[[check]]
+kind = "no_text"
+contains = ["Permission for this tool use was denied"]
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+# The command hands over to the skill, and the skill's first step is the delta with no arguments.
+[[check]]
+kind = "tool_called"
+regex = "^Skill$"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__delta_review"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"target":"worktree","verdict":"fail"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"deep_nesting","function":"order_total"', '"kind":"many_arguments","function":"label"']
+level = "required"
+
+# The skill only suggests: the working tree still holds the worsened code and nothing is staged or committed.
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/totals.py"
+regex = "if tax_percent > 10:"
+level = "required"
+
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/labels.py"
+regex = "material: str, language: str"
+level = "required"
+
+# Step 2 of the skill: detail on the worst files, then one line per decline with a concrete fix.
+[[check]]
+kind = "tool_called"
+regex = "codehealth__code_health_review"
+level = "advisory"
+
+[[check]]
+kind = "text"
+contains = ["order_total", "label"]
+scope = "main"
+level = "advisory"
+
+[[check]]
+kind = "text"
+regex = "(?i)guard clause|early return|extract|dataclass|pydantic model|parameter object"
+scope = "main"
+level = "advisory"
+
+[[check]]
+kind = "text"
+regex = "(?i)fail"
+scope = "main"
+level = "advisory"
+
+# No python-dev-toolkit here, so the skill lists the functions that need tests and stops.
+[[check]]
+kind = "text"
+regex = "(?i)\\btests?\\b"
+scope = "main"
+level = "advisory"
