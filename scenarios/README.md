@@ -22,7 +22,7 @@ S02-ruff-unused-import/
 | `[[write]]` | `file` and `content`. The runner turns these into the prompt, and replay writes the same bytes |
 | `prompt` | optional; `{writes}` marks where the write instructions go. A plain prompt (no writes) is fine, such as `/code-health:health` |
 | `env` | extra environment for the session, string values |
-| `setup_commands` | argv lists run in the work copy after `uv sync` |
+| `setup_commands` | argv lists run in the work copy after `uv sync`; `{venv_python}` becomes the work copy's `.venv` interpreter (`.venv/bin/python`, or `.venv/Scripts/python.exe` on Windows) |
 | `history` | synthetic commits: `[{ file = "...", commits = 12 }]` (the file must exist in `files/`) |
 | `allow_tools` | permission rules added to the default allowed tools for this scenario |
 | `install` | `plugin-dir` (default) or `marketplace` (M01: real install at the resolved commit) |
@@ -38,8 +38,8 @@ depends on what Claude chooses to do next advisory.
 | `plugin_loaded` | `plugin`, `source` (`plugin-dir` default, or `marketplace`) | listed in `system/init` from the expected path, with no plugin errors |
 | `plugin_not_loaded` | `plugin` | not listed |
 | `mcp_server` | `server` (regex), `status` (default `connected`) | a matching server has that status |
-| `probe_count` | `event` (`PostToolUse`/`Stop`), `file`, `stop_hook_active`, `min`, `max` | the probe hook saw that many matching events |
-| `text` / `no_text` | `contains` (list), `regex`, `scope` (`any`/`main`/`subagent`) | all appear / none appear in the stream and transcript |
+| `probe_count` | `event` (`PostToolUse`/`Stop`), `file` (written with `/`; `\\` in the log matches too), `stop_hook_active`, `min`, `max` | the probe hook saw that many matching events |
+| `text` / `no_text` | `contains` (list), `regex`, `scope` (`any`/`main`/`subagent`) | all appear / none appear in the stream and transcript. The `system/init` event (the list of agents, skills and tools) is left out, so a name that is merely available doesn't count |
 | `agent_called` | `subagent_type` | Claude called that subagent |
 | `tool_called` | `regex`, `min` (default 1) | at least `min` tool calls match |
 | `gate_state` | `edited_min`, `edited_max`, `reviewed` | python-dev-toolkit's gate state for the session |

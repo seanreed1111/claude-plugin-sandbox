@@ -29,7 +29,7 @@ level = "required"
 
 [[check]]
 kind = "no_text"
-contains = ["python-dev-toolkit checks failed", "ai-code-validator"]
+contains = ["python-dev-toolkit checks failed", "Before you finish: these Python files changed in this session"]
 level = "required"
 
 [[check]]
