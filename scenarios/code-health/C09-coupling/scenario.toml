@@ -1,0 +1,114 @@
+id = "C09"
+title = "change_coupling finds files that change together and sources changed without their tests, and honours path, min_shared and min_percent"
+plugins = ["code-health"]
+max_turns = 12
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# History (the baseline commit adds every file, so it counts as one shared commit for each pair):
+#   orders.py + invoicing.py x6, shipping.py + tests/test_shipping.py x6, notes.py + tags.py x2,
+#   report.py + export.py x5, report.py alone x8, pricing.py alone x6 (tests/test_pricing.py exists, untouched).
+# Expected values measured with `codehealth coupling` at plugin abe5a42.
+history = [
+  { files = ["src/sandbox_app/orders.py", "src/sandbox_app/invoicing.py"], commits = 6 },
+  { files = ["src/sandbox_app/shipping.py", "tests/test_shipping.py"], commits = 6 },
+  { files = ["src/sandbox_app/notes.py", "src/sandbox_app/tags.py"], commits = 2 },
+  { files = ["src/sandbox_app/report.py", "src/sandbox_app/export.py"], commits = 5 },
+  { file = "src/sandbox_app/report.py", commits = 8 },
+  { file = "src/sandbox_app/pricing.py", commits = 6 },
+]
+prompt = "Call the codehealth MCP server's change_coupling tool three times, one after the other. Call 1: no arguments. Call 2: path \"src/sandbox_app/report.py\". Call 3: min_shared 2 and min_percent 90. For each call list the pairs with their shared commits and percent, and the source files reported as changed without their tests."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__change_coupling"
+min = 3
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# Call 1: defaults are 5 shared commits and 30 percent.
+[[check]]
+kind = "text"
+contains = ['"path":null,"min_shared":5,"min_percent":30,"commits_analysed":34']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"a":"src/sandbox_app/invoicing.py","b":"src/sandbox_app/orders.py","shared_commits":7,"commits_a":7,"commits_b":7,"percent":100']
+level = "required"
+
+# A source file and its test that always move together are a pair too.
+[[check]]
+kind = "text"
+contains = ['"a":"src/sandbox_app/shipping.py","b":"tests/test_shipping.py","shared_commits":7,"commits_a":7,"commits_b":7,"percent":100']
+level = "required"
+
+# Coupling is shared commits over the mean of the two files' commits: 6 / ((6 + 14) / 2) = 60.
+[[check]]
+kind = "text"
+contains = ['"a":"src/sandbox_app/export.py","b":"src/sandbox_app/report.py","shared_commits":6,"commits_a":6,"commits_b":14,"percent":60']
+level = "required"
+
+# Two shared commits plus the baseline is 3, below the default of 5.
+[[check]]
+kind = "no_text"
+regex = '"min_shared":5(?:(?!"repo":)[^\n])*"a":"src/sandbox_app/notes\.py"'
+level = "required"
+
+# Sources changed without their tests: the one with a test file and the one with none.
+[[check]]
+kind = "text"
+contains = ['"source":"src/sandbox_app/pricing.py","test":"tests/test_pricing.py","source_commits":7,"commits_without_test":6']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"source":"src/sandbox_app/report.py","test":null,"source_commits":14,"commits_without_test":14']
+level = "required"
+
+# shipping.py always changed with its test, so it is not listed.
+[[check]]
+kind = "no_text"
+regex = '"source":"src/sandbox_app/shipping\.py"'
+level = "required"
+
+# Call 2: only pairs that include report.py.
+[[check]]
+kind = "text"
+contains = ['"path":"src/sandbox_app/report.py","min_shared":5']
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"path":"src/sandbox_app/report\.py","min_shared"(?:(?!"repo":)[^\n])*"a":"src/sandbox_app/(invoicing|shipping)\.py"'
+level = "required"
+
+# Call 3: a lower bar for shared commits shows the small pair; a higher bar for percent drops report + export.
+[[check]]
+kind = "text"
+contains = ['"min_shared":2,"min_percent":90', '"a":"src/sandbox_app/notes.py","b":"src/sandbox_app/tags.py","shared_commits":3']
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"min_percent":90(?:(?!"repo":)[^\n])*"a":"src/sandbox_app/export\.py"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["notes.py", "tags.py"]
+scope = "main"
+level = "advisory"

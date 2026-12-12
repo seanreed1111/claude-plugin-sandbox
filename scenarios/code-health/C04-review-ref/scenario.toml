@@ -1,0 +1,71 @@
+id = "C04"
+title = "code_health_review reads the working tree by default, a git ref when given one, and honours limit"
+plugins = ["code-health"]
+max_turns = 12
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ commits catalog_brain.py with one brain method (score 7). dirty/ rewrites it as small
+# functions (score 10) without committing, so the working tree and HEAD disagree.
+prompt = "Make three calls to the codehealth MCP server's code_health_review tool, one after another, and tell me the score each returned. Call 1: paths [\"src/sandbox_app/catalog_brain.py\"] and nothing else. Call 2: the same paths with ref \"HEAD\". Call 3: paths [\"src/sandbox_app/*.py\"] with ref \"HEAD\" and limit 1."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__code_health_review"
+min = 3
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# Call 1, no ref: the working tree, where the file was refactored.
+[[check]]
+kind = "text"
+regex = '"ref":"worktree".{0,200}"path":"src/sandbox_app/catalog_brain\.py","score":10,"band":"green","lines":\d+,"smell_count":0'
+level = "required"
+
+# Call 2, ref HEAD: the committed version, with its brain method.
+[[check]]
+kind = "text"
+regex = '"ref":"HEAD".{0,200}"path":"src/sandbox_app/catalog_brain\.py","score":7,"band":"yellow"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"brain_method"', '"function":"settle_invoice"']
+level = "required"
+
+# Call 3: limit 1 returns one file (the worst) but still counts all five it analysed.
+[[check]]
+kind = "text"
+contains = ['"files_analysed":5']
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"path":"src/sandbox_app/(__init__|pricing|settings|logging_setup)\.py"'
+level = "required"
+
+# Nothing may be changed by a read-only tool.
+[[check]]
+kind = "file_matches"
+file = "src/sandbox_app/catalog_brain.py"
+regex = "def tax_for"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["10", "7"]
+scope = "main"
+level = "advisory"

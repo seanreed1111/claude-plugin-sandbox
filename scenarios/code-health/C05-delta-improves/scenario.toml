@@ -1,0 +1,56 @@
+id = "C05"
+title = "delta_review passes a refactor and lists the smell it fixed"
+plugins = ["code-health"]
+max_turns = 8
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ commits catalog_brain.py with one brain method (7.0). dirty/ refactors it to small
+# functions (10.0) without committing, so the worktree is better than the base (HEAD = main).
+prompt = "Call the codehealth MCP server's delta_review tool once with no arguments. Tell me the overall verdict, the score before and after, and what was fixed."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__delta_review"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"target":"worktree","verdict":"pass"'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/catalog_brain\.py".{0,80}"score_before":7,"score_after":10'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"smells_fixed":[{"kind":"brain_method","function":"settle_invoice"', '"smells_added":[]', '"smells_worse":[]']
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"verdict":"(warn|fail)"'
+level = "required"
+
+# What Claude makes of it.
+[[check]]
+kind = "text"
+contains = ["brain_method"]
+scope = "main"
+level = "advisory"

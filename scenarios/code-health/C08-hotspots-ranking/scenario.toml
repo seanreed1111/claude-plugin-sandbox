@@ -1,0 +1,108 @@
+id = "C08"
+title = "list_hotspots ranks by commits x unhealthiness, follows renames, skips bulk commits and honours path_glob and since"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ holds hot_messy.py and cold_messy.py (same brain method, health 7), hot_tidy.py (clean) and
+# old_pipeline.py (one smell, 9.5). history: hot_messy x12, hot_tidy x20, old_pipeline x8. Then the
+# setup renames old_pipeline.py to pipeline.py and commits 31 generated modules in one commit.
+# Expected values measured with `codehealth hotspots` at plugin abe5a42:
+#   hot_messy 13 commits rank 1.86 > pipeline 10 (rename followed) rank 0.24 > cold_messy 1 commit rank 0.14
+#   > .claude/probe.py (the sandbox's probe hook) > hot_tidy 21 commits, health 10, rank 0.
+history = [
+  { file = "src/sandbox_app/hot_messy.py", commits = 12 },
+  { file = "src/sandbox_app/hot_tidy.py", commits = 20 },
+  { file = "src/sandbox_app/old_pipeline.py", commits = 8 },
+]
+setup_commands = [
+  ["git", "mv", "src/sandbox_app/old_pipeline.py", "src/sandbox_app/pipeline.py"],
+  ["git", "commit", "-qm", "rename old_pipeline to pipeline"],
+  ["{venv_python}", "-c", '''
+import pathlib
+folder = pathlib.Path("src/sandbox_app/bulk")
+folder.mkdir(parents=True, exist_ok=True)
+for i in range(31):
+    (folder / f"mod_{i:02d}.py").write_text(f'"""Generated module {i}."""\n\nVALUE = {i}\n', encoding="utf-8", newline="\n")
+'''],
+  ["git", "add", "-A"],
+  ["git", "commit", "-qm", "bulk: add 31 generated modules"],
+]
+prompt = "Call the codehealth MCP server's list_hotspots tool twice, one after the other. Call 1: no arguments. Call 2: path_glob \"src/sandbox_app/hot_*\", since \"3 years ago\" and limit 5. For each call list the files in the order returned with commits, health and rank."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__list_hotspots"
+min = 2
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# Call 1: the 31-file commit is skipped as a bulk change, and the window defaults to 12 months.
+[[check]]
+kind = "text"
+contains = ['"since":"12 months ago","commits_analysed":42,"bulk_commits_skipped":1,"shallow_clone":false']
+level = "required"
+
+# Often changed and unhealthy first; the untouched messy file next; the most changed clean file last.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/hot_messy\.py".{0,300}"path":"src/sandbox_app/pipeline\.py".{0,300}"path":"src/sandbox_app/cold_messy\.py".{0,500}"path":"src/sandbox_app/hot_tidy\.py"'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/hot_messy\.py","commits":13,"churn":\d+,"health":7,"band":"yellow","rank":1\.86,"trend":"new"'
+level = "required"
+
+# 8 commits under the old name + the rename + the baseline: the rename was followed.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/pipeline\.py","commits":10,'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/cold_messy\.py","commits":1,"churn":\d+,"health":7,"band":"yellow","rank":0\.14'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/hot_tidy\.py","commits":21,"churn":\d+,"health":10,"band":"green","rank":0,'
+level = "required"
+
+# The generated modules were skipped, so none of them ranks.
+[[check]]
+kind = "no_text"
+regex = '"path":"src/sandbox_app/bulk/'
+level = "required"
+
+# Call 2: only the files that match the glob, and the window we asked for.
+[[check]]
+kind = "text"
+contains = ['"since":"3 years ago"']
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"since":"3 years ago"(?:(?!"repo":)[^\n])*"path":"src/sandbox_app/(cold_messy|pipeline)\.py"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["hot_tidy"]
+scope = "main"
+level = "advisory"
