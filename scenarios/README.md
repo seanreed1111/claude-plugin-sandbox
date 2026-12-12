@@ -22,7 +22,7 @@ S02-ruff-unused-import/
 | `[[write]]` | `file` and `content`. The runner turns these into the prompt, and replay writes the same bytes |
 | `prompt` | optional; `{writes}` marks where the write instructions go. A plain prompt (no writes) is fine, such as `/code-health:health` |
 | `env` | extra environment for the session, string values |
-| `setup_commands` | argv lists run in the work copy after `uv sync`; `{venv_python}` becomes the work copy's `.venv` interpreter (`.venv/bin/python`, or `.venv/Scripts/python.exe` on Windows) |
+| `setup_commands` | argv lists run in the work copy after `uv sync`; `{venv_python}` becomes the absolute path of the work copy's `.venv` interpreter (`.venv/bin/python`, or `.venv/Scripts/python.exe` on Windows), so it also works as the program to run |
 | `history` | synthetic commits, run in order after the baseline commit: `[{ file = "...", commits = 12 }]`. Each commit appends a comment line to the file, so health doesn't change. `files = ["a.py", "b.py"]` instead of `file` touches all of them in every commit (change coupling). Every file must exist in `files/` or the baseline project |
 | `allow_tools` | permission rules added to the default allowed tools for this scenario |
 | `install` | `plugin-dir` (default) or `marketplace` (M01: real install at the resolved commit) |

@@ -602,7 +602,8 @@ def build_work_copy(sc: Scenario, work: Path) -> None:
     copy_overlay(sc.folder / "dirty", work)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
-    venv_python = ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
+    # Absolute: as argv[0] a relative path is looked up from the runner's folder, not the work copy's.
+    venv_python = str(work / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"))
     for command in sc.data.get("setup_commands", []):
         argv = [str(part).replace("{venv_python}", venv_python) for part in command]
         run_cmd(argv, cwd=work, env=env, timeout=900)
