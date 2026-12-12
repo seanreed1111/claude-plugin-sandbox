@@ -45,7 +45,7 @@ The plan agreed in the channel assumed a fresh **cloud** session on a repo whose
 | `--plugin-dir <path>` loads a plugin from a folder for one session, in place, with no install, and it wins over a same-named installed or synced copy. (plugins/loading, *Name conflicts*) | The cleanest way to test any branch or commit: check it out, point `--plugin-dir` at it. |
 | `claude -p` runs a project's hooks and the hooks of a `--plugin-dir` plugin (not in `--bare` mode). Its `system/init` event lists loaded `plugins` (name, path), `plugin_errors`, and `mcp_servers` with status. (headless) | A scripted run can prove the plugin loaded, and fail loudly when it didn't. |
 | Repo `.claude/settings.json` hooks load in a plain one-repo cloud session, but a cloud **thread in a project** (Claude Duet threads) starts without repo hooks and may skip skills and agents. (cloud-environments) | Duet threads can never judge hooks from inside their own session. |
-| Plugins added to the claude.ai account (Customize > Plugins > Add marketplace) load as `<name>@synced` in cloud sessions, from the marketplace's default branch, with **Check for updates** or **Sync automatically**. (claude.com plugins overview, plugins/loading) | The only cloud route. It can't pick a branch, and it puts the plugin in every one of Sean's cloud sessions, Duet threads included. See [Q4](#14-open-questions-for-sean). |
+| Plugins added to the claude.ai account (Customize > Plugins > Add marketplace) load as `<name>@synced` in cloud sessions, from the marketplace's default branch, with **Check for updates** or **Sync automatically**. (claude.com plugins overview, plugins/loading) | The only cloud route. It can't pick a branch, and it puts the plugin in every one of Sean's cloud sessions, Duet threads included. See [decision 4](#14-decisions-sean-2026-12-12). |
 | Marketplace sources in settings take `ref` (branch, tag or full SHA; SHA needs v2.1.324+); plugin sources take `ref` and `sha`. `CLAUDE_CODE_PLUGIN_CACHE_DIR` moves the whole plugins root, `data/` included. (marketplace-reference, plugins/loading) | The one scenario that tests the real marketplace install path can pin a ref and stay isolated from Sean's own install. |
 
 **So the design changes in one way:** live runs happen wherever a signed-in `claude` exists (Sean's computer, typed by him or run by a Duet session on his computer through Remote Control), and load the plugin with `--plugin-dir`, not from repo settings. Everything else in the agreed plan stands: main is a small baseline that tracks the plugin repo's main, scenarios are listed, branches are per test, and one repo covers every plugin.
@@ -102,7 +102,9 @@ claude-plugin-sandbox/
 │   ├── .gitignore               # .venv and caches, so the gate's git status never sees them
 │   ├── src/sandbox_app/__init__.py
 │   ├── src/sandbox_app/pricing.py
-│   ├── tests/test_pricing.py
+│   ├── src/sandbox_app/settings.py      # pydantic-settings
+│   ├── src/sandbox_app/logging_setup.py # structlog
+│   ├── tests/test_pricing.py, test_settings.py, test_logging_setup.py
 │   └── .claude/
 │       ├── settings.json        # run-time settings for the session under test (section 6.2)
 │       └── probe.py             # logs hook inputs (section 6.3)
@@ -132,9 +134,9 @@ scenarios/python-dev-toolkit/S02-ruff-unused-import/
 
 ## 5. Baseline project (`project/`)
 
-Small on purpose: every extra file is something that can drift. **(default)** Runtime has no dependencies; dev tools are the three the hooks call. Sean's wider stack (pydantic-settings, structlog, httpx2, async FastAPI) is left out of the baseline; a scenario that needs it adds it under its own `files/`. See [Q7](#14-open-questions-for-sean).
+Small on purpose: every extra file is something that can drift. Runtime dependencies are pydantic-settings and structlog (Sean, 2026-12-12), so the baseline looks like his real projects; settings and logging follow the `python-project-setup` and `structlog-errors` skill templates, cut down. httpx2 and async FastAPI stay out; a scenario that needs them adds them under its own `files/`. Dev tools are the three the hooks call.
 
-Versions (PyPI, as pinned in the plugin repo's `plugins/code-health/server/uv.lock` on 2026-12-12): Python 3.12+, uv 0.11.32, ruff 0.17.7, ty 1.4.0, pytest 9.2.0, hatchling as build backend. `uv.lock` is the pin; `pyproject.toml` stays unpinned, as in the `python-project-setup` template.
+Versions (PyPI, as locked on 2026-12-12): Python 3.12+, uv 0.11.32, ruff 0.17.7, ty 1.4.0, pytest 9.2.0, pydantic-settings 2.16.4, pydantic 2.14.4, structlog 26.1.0, hatchling as build backend. `uv.lock` is the pin; `pyproject.toml` stays unpinned, as in the `python-project-setup` template.
 
 `project/pyproject.toml`:
 
@@ -144,7 +146,7 @@ name = "sandbox-app"
 version = "0.1.0"
 description = "Baseline project for live Claude Code plugin tests."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pydantic-settings", "structlog"]
 
 [dependency-groups]
 dev = ["pytest", "ruff", "ty"]
@@ -195,7 +197,9 @@ def apply_discount(amount: Decimal, percent: int) -> Decimal:
     return (amount * (100 - percent) / 100).quantize(Decimal("0.01"))
 ```
 
-`project/tests/test_pricing.py`: four tests (a normal line, quantity 0, negative quantity raises, discount rounds to cents). `project/src/sandbox_app/__init__.py`: one docstring line.
+`project/src/sandbox_app/settings.py`: `Settings(BaseSettings)` with `env_prefix="SANDBOX_APP_"`, `extra="forbid"` and three fields (`currency`, `max_discount_percent` 0–100, `log_json`). `project/src/sandbox_app/logging_setup.py`: `configure_logging(*, json, level)`, the `structlog-errors` template without the OpenTelemetry step (contextvars, level, UTC ISO timestamp; JSON lines with tracebacks that never show locals, or plain console lines; to stderr).
+
+Tests, nine in all: `test_pricing.py` four (a normal line, quantity 0, negative quantity raises, discount rounds to cents); `test_settings.py` three (defaults, prefixed env vars, out-of-range discount rejected); `test_logging_setup.py` two (a JSON line carries level, timestamp and bound context; debug is filtered out). `project/src/sandbox_app/__init__.py`: one docstring line.
 
 **Invariant, checked in CI:** in a fresh work copy, `uv run ruff check`, `uv run ruff format --check`, `uv run ty check` and `uv run pytest` all pass. A scenario's failure must come from its planted problem, never from the baseline.
 
@@ -444,10 +448,10 @@ Exit codes are the contract between agents: **0** every required check passed; *
 ## 10. Results: where they go so agents never collide
 
 - **One new file per run:** `results/runs/<run-id>.json`. Files are never edited after they're written, and there's **no shared index file** (`report` builds the table on demand), so two agents can't conflict.
-- **What's in it:** run id; scenario id and title; plugin names, repos, refs and resolved SHAs; sandbox commit; Claude Code version; model from `system/init`; start and end time; claude exit code; turns; each check with level, pass/fail and a matched excerpt of at most 400 characters; overall `pass | fail | harness_error`; who ran it (`agent` or `sean`, from `--by`).
+- **What's in it:** run id; scenario id and title; plugin names, repos, refs and resolved SHAs; sandbox commit; Claude Code version; the model asked for (`model_requested`) and the model from `system/init`; start and end time; claude exit code; turns; each check with level, pass/fail and a matched excerpt of at most 400 characters; overall `pass | fail | harness_error`; who ran it (`agent` or `sean`, from `--by`).
 - **Redaction before writing:** home folder replaced with `~`; no environment values; no raw transcript; excerpts cut to the matched part.
 - **Raw transcripts** stay in `$RUN/raw/` on the machine that ran them, deleted by `clean`.
-- **How results reach main (default):** a results-only commit, pushed straight to main after `git pull --rebase` (retry on rejection). Because each run adds one new file and touches nothing else, rebases never conflict. Every other change to main goes through a PR. See [Q3](#14-open-questions-for-sean).
+- **How results reach main (default):** a results-only commit, pushed straight to main after `git pull --rebase` (retry on rejection). Because each run adds one new file and touches nothing else, rebases never conflict. Every other change to main goes through a PR. See [decision 3](#14-decisions-sean-2026-12-12).
 - **Harness errors stay out of `results/`.** A run whose outcome is `harness_error` writes its record to `$RUN/result.json` only, because it says nothing about the plugin.
 - **Turning a live finding into a replay test:** add a `replay/*.toml` step that reproduces the hook input, by hand, on a test branch.
 
@@ -456,8 +460,8 @@ Exit codes are the contract between agents: **0** every required check passed; *
 ### 11.1 Branches
 
 - **Name:** `test/<plugin>/<slug>`, for example `test/python-dev-toolkit/unicode-stop` or `test/code-health/pr-hotspot-fix`.
-- **When a branch is needed (default):** only when a test changes sandbox files: a new scenario, a fixture, a pin in `targets.toml`, a baseline change. Testing a plugin branch against existing scenarios needs no branch: `run S02 S07 --plugin-ref fix-x`. This trims the agreed "one branch per test" rule to "one branch per change to the sandbox", which means fewer branches to delete. See [Q2](#14-open-questions-for-sean).
-- **Lifecycle:** branch from fresh main → change → run → open a PR if the change should stay (new scenario), otherwise leave it → delete. Cloud sessions can't delete branches (the GitHub proxy refuses branch deletions), so deleting is Sean's, or GitHub's "Automatically delete head branches" on merge ([Q8](#14-open-questions-for-sean)).
+- **When a branch is needed (default):** only when a test changes sandbox files: a new scenario, a fixture, a pin in `targets.toml`, a baseline change. Testing a plugin branch against existing scenarios needs no branch: `run S02 S07 --plugin-ref fix-x`. This trims the agreed "one branch per test" rule to "one branch per change to the sandbox", which means fewer branches to delete. See [decision 2](#14-decisions-sean-2026-12-12).
+- **Lifecycle:** branch from fresh main → change → run → open a PR if the change should stay (new scenario), otherwise leave it → delete. Cloud sessions can't delete branches (the GitHub proxy refuses branch deletions), so deleting is Sean's, or GitHub's "Automatically delete head branches" on merge ([decision 8](#14-decisions-sean-2026-12-12)).
 - **A branch never changes `ref` on main.** Main's `targets.toml` always says `ref = "main"` with no `sha`; CI fails a PR to main that adds `sha` or changes `ref`.
 
 ### 11.2 Keeping main in step with the plugin
@@ -480,7 +484,7 @@ Built from the `ci-checks` template (`skills/ci-checks/templates/checks.yml`), a
 | scenarios | every `scenario.toml` parses, uses only known check kinds, names known plugins, and main's `targets.toml` has `ref = "main"` and no `sha` |
 | replay | `python3 scripts/sandbox.py replay --all` against plugin main |
 
-No live runs in CI for now: they need a Claude sign-in in the repo's secrets. See [Q5](#14-open-questions-for-sean).
+No live runs in CI for now: they need a Claude sign-in in the repo's secrets. See [decision 5](#14-decisions-sean-2026-12-12).
 
 ## 12. CLAUDE.md, exact content
 
@@ -501,7 +505,8 @@ Full design: docs/intent.md.
 - Live (needs a signed-in `claude` on this machine): `python3 scripts/sandbox.py doctor`, then
   `python3 scripts/sandbox.py run S02 S07 --by agent`
 - Live runs work on Sean's computer or in a GitHub Codespace built from .devcontainer/ (Sean signs
-  it in). Model: claude's default unless the task says `--model`.
+  it in). Model: targets.toml `[runner] model` (a cheaper one, Sean's choice) unless the task
+  says `--model`.
 - A plugin branch or commit: add `--plugin-ref <branch>` or `--plugin-sha <sha>`. No sandbox branch needed.
 - A local plugin checkout with uncommitted changes: `--plugin-repo-dir <path>` (results say `dirty`).
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
@@ -558,15 +563,15 @@ From cloud sessions these settings paths have returned 403 before, so the builde
 
 ## 14. Decisions (Sean, 2026-12-12)
 
-Sean agreed with every recommendation on the nine open questions. They now stand as decisions.
+Sean agreed with the recommendations on 1–5, 8 and 9, and on 2026-12-12 chose a cheaper model (6) and a baseline with pydantic-settings and structlog (7). They now stand as decisions.
 
 1. **Where live runs happen.** On a machine with a signed-in Claude Code, using Sean's plan: his computer, or a GitHub Codespace built from `.devcontainer/` (see "Codespaces" below). Cloud sessions write scenarios and run `replay` only.
 2. **Branch rule.** Plugin branches are tested with `--plugin-ref` (or `--plugin-sha`, `--plugin-repo-dir`). Sandbox branches are only for changes to the sandbox itself.
 3. **Results to main.** Results-only commits go straight to main; everything else goes through a PR.
 4. **claude.ai synced-plugin check.** Skipped. The marketplace is not added at claude.ai/customize/plugins, so the always-on hooks don't fire in Sean's cloud sessions.
 5. **Live runs in CI.** Not now. Kept on the later list; they would need a long-lived Claude token as a repo secret.
-6. **Model.** Claude Code's default model. `--model` overrides it for one run and is recorded in the result.
-7. **Baseline.** Stays stdlib-only.
+6. **Model.** A cheaper model than Sean's default, to save plan usage: `targets.toml` `[runner] model = "claude-sonnet-5-5"`. Sonnet over Haiku because live checks need Claude to follow the exact Write instruction every time, and the `ai-code-validator` agent (no `model:` in its frontmatter) inherits the session model, so a weaker model would make its advisory checks noisier. `run --model <name>` overrides it for one run, `--model default` uses claude's own default, and the result records both the model asked for and the model reported.
+7. **Baseline.** Adds pydantic-settings and structlog (section 5), to look like Sean's real projects.
 8. **Auto-delete merged branches.** On. The API call from the build session was refused (`403`, "Repository settings writes are not permitted through this proxy"), so Sean turns it on in Settings > General > Pull Requests > "Automatically delete head branches", with the two Actions settings in section 13.
 9. **Visibility.** The repo stays public. Results keep short redacted excerpts only.
 
@@ -575,6 +580,20 @@ Sean agreed with every recommendation on the nine open questions. They now stand
 A codespace is a full Linux machine, so live runs work there as on Sean's computer. `.devcontainer/devcontainer.json` pins `mcr.microsoft.com/devcontainers/python:1-3.12-bookworm` and the Node feature by digest, and `.devcontainer/post-create.sh` installs uv 0.11.32 and Claude Code 2.1.346 (npm), fetches the plugin checkouts at main and runs `doctor`. Sean then signs in once with `claude auth login` (it prints a link to open and a code to paste back), and runs the script as usual. Runs use his plan; codespace hours come from his GitHub Codespaces allowance.
 
 To start signed in, an optional Codespaces user secret `CLAUDE_CODE_OAUTH_TOKEN` (made with `claude setup-token` on his own computer, scoped to this repo) is offered when the codespace is created. Never commit a token. Stop the codespace when done so it doesn't use hours idle.
+
+### Live runs in CI (decision 5, later)
+
+How it would work: a separate workflow, `live.yml`, started only by hand (`workflow_dispatch`) or on a weekly schedule, never by `pull_request` or `pull_request_target`. It checks out main, installs uv and Claude Code at pinned versions, runs `sandbox.py run <ids> --by agent`, and uploads the result files as a workflow artifact. Claude Code signs in from a secret: `CLAUDE_CODE_OAUTH_TOKEN` (made with `claude setup-token`, uses Sean's plan) or `ANTHROPIC_API_KEY` (billed per token, separately). The secret sits in a GitHub environment named `live` that needs Sean's approval before each job starts, and only the `claude` step sees it.
+
+What it means:
+
+- **Usage.** Every run spends plan usage (or API money), including scheduled runs when nothing changed.
+- **The token.** It's long-lived, and whoever holds it can use Sean's plan. GitHub never gives secrets to fork PRs, so outsiders can't reach it while the workflow has no PR trigger. The live job does run the plugin's hooks and model-chosen commands with the token in the environment, so a bad plugin commit could read it; the approval step, main-only runs and the scenarios' deny list (no `curl`, `wget` or `git push`) limit that.
+- **Results.** Pushing results to main needs `contents: write`, which breaks the read-only rule. Results go up as artifacts instead, and a person or agent commits the ones worth keeping.
+- **Flakiness.** The model's choices vary, so live jobs report and never block a merge. Replay stays the required check.
+- **Cost on GitHub.** Standard runners are free for public repos.
+
+Recommendation: leave it off until the codespace runs pass three times in a row. Then add `live.yml` as above (manual trigger plus the approval environment, results as artifacts), mainly to catch plugin regressions after merges to the plugin repo.
 
 Later list: live runs in CI (5); a claude.ai cloud check if Sean wants one (4).
 

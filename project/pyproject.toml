@@ -3,7 +3,7 @@ name = "sandbox-app"
 version = "0.1.0"
 description = "Baseline project for live Claude Code plugin tests."
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pydantic-settings", "structlog"]
 
 [dependency-groups]
 dev = ["pytest", "ruff", "ty"]

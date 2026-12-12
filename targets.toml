@@ -4,6 +4,9 @@
 
 [runner]
 min_claude_version = "2.1.324"   # SHA-pinned marketplace refs (M01) need this or newer
+# Model for live runs (Sean, 2026-12-12: a cheaper one than his default, to save plan usage).
+# `run --model <name>` overrides it for one run; `--model default` uses claude's own default.
+model = "claude-sonnet-5-5"
 
 [plugins.python-dev-toolkit]
 repo = "seanreed1111/claude-plugins-for-python-devs"

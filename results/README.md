@@ -6,8 +6,8 @@ never pick the same name. `python3 scripts/sandbox.py report` builds the summary
 no shared index file to conflict on.
 
 Each file holds: the scenario, the outcome (`pass` or `fail`), each plugin's repo, ref, resolved
-commit and whether it was a dirty local checkout, the sandbox commit, Claude Code version, model,
-start and end time, turns, permission denials, loaded plugins, plugin errors, probe event count,
+commit and whether it was a dirty local checkout, the sandbox commit, Claude Code version, the model
+asked for and the model `system/init` reported, start and end time, turns, permission denials, loaded plugins, plugin errors, probe event count,
 gate state, each check with its level, result and a short detail, and who ran it.
 
 Home-folder paths are replaced with `~`. No environment values and no transcripts are stored;

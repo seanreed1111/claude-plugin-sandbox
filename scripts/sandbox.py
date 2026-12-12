@@ -466,6 +466,9 @@ def lint_targets(targets: dict[str, Any], strict: bool) -> list[str]:
     plugins = targets.get("plugins", {})
     if not plugins:
         problems.append("targets.toml: no [plugins.*] tables")
+    model = targets.get("runner", {}).get("model")
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        problems.append("targets.toml: [runner] model must be a non-empty string")
     for name, spec in plugins.items():
         for key in ("repo",):
             if key not in spec:
@@ -758,6 +761,14 @@ def claude_version() -> str:
         return ""
 
 
+def session_model(flag: str | None) -> str | None:
+    """--model wins; `--model default` means claude's own default; else targets.toml [runner] model."""
+    if flag:
+        return None if flag == "default" else flag
+    model = load_targets().get("runner", {}).get("model")
+    return model or None
+
+
 def live_command(
     sc: Scenario, plugins: list[Plugin], prompt: str, model: str | None, interactive: bool
 ) -> tuple[list[str], dict[str, str]]:
@@ -826,7 +837,8 @@ def live_run(sc: Scenario, args: argparse.Namespace) -> dict[str, Any]:
     build_work_copy(sc, work)
     base_commit = git(work, "rev-parse", "HEAD").strip()
     prompt = render_prompt(sc)
-    cmd, extra_env = live_command(sc, plugins, prompt, args.model, interactive=False)
+    model = session_model(args.model)
+    cmd, extra_env = live_command(sc, plugins, prompt, model, interactive=False)
     env = {k: v for k, v in os.environ.items() if k not in {"CLAUDECODE", "VIRTUAL_ENV"}}
     env.update(sc.data.get("env", {}))
     env.update(extra_env)
@@ -901,6 +913,7 @@ def live_run(sc: Scenario, args: argparse.Namespace) -> dict[str, Any]:
         "install": sc.data.get("install", "plugin-dir"),
         "sandbox_commit": sandbox_commit(),
         "claude_code_version": init.get("claude_code_version") or claude_version(),
+        "model_requested": model or "claude default",
         "model": init.get("model"),
         "started": started.isoformat(timespec="seconds"),
         "ended": ended.isoformat(timespec="seconds"),
@@ -1131,7 +1144,7 @@ def cmd_open(args: argparse.Namespace) -> int:
     work = run_dir / "work"
     run_dir.mkdir(parents=True)
     build_work_copy(sc, work)
-    cmd, extra_env = live_command(sc, plugins, "", args.model, interactive=True)
+    cmd, extra_env = live_command(sc, plugins, "", session_model(args.model), interactive=True)
     env_parts = [f"CLAUDE_CODE_PLUGIN_CACHE_DIR={run_dir / 'plugins-root'}"]
     env_parts += [f"{k}={v}" for k, v in {**sc.data.get("env", {}), **extra_env}.items()]
     quoted = " ".join(shlex_quote(c) for c in cmd)
@@ -1259,7 +1272,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("ids", nargs="+", help="scenario ids, group names, or all")
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--keep", action="store_true", help="keep the work copy after the run")
-    p.add_argument("--model", help="model for the session (default: claude's own default)")
+    p.add_argument(
+        "--model",
+        help="model for the session (default: targets.toml [runner] model; `default` = claude's own)",
+    )
     p.add_argument("--timeout", type=int, default=1800, help="seconds per run")
     p.add_argument("--by", default="agent", choices=["agent", "sean"], help="who ran it")
     add_plugin_options(p)
@@ -1267,7 +1283,7 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("open", help="build a work copy and print an interactive claude command")
     p.add_argument("id")
-    p.add_argument("--model")
+    p.add_argument("--model", help="as for run")
     add_plugin_options(p)
     p.set_defaults(func=cmd_open)
 
