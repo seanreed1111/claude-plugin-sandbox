@@ -1,0 +1,90 @@
+{
+  "run_id": "20261212T160627Z-S02-abe5a42-40a3",
+  "scenario": {
+    "id": "S02",
+    "title": "ruff flags an unused import after a Write",
+    "group": "python-dev-toolkit"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "python-dev-toolkit",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "39c5ff2a1331-dirty",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T16:06:30+00:00",
+  "ended": "2026-12-12T16:07:03+00:00",
+  "claude_exit": 0,
+  "turns": 1,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "python-dev-toolkit",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 5,
+  "gate": {
+    "found": true,
+    "edited": 1,
+    "reviewed": true
+  },
+  "work_base_commit": "7dd9fdff89b58ff2170f49e330952aa89d8ba010",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "python-dev-toolkit"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c; errors []"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "PostToolUse",
+        "file": "src/sandbox_app/summary.py",
+        "min": 1
+      },
+      "passed": true,
+      "detail": "2 matching probe events"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "python-dev-toolkit checks failed",
+          "F401"
+        ]
+      },
+      "passed": true,
+      "detail": "ed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c/hooks/gate.py edit]: python-dev-toolkit checks failed after editing <20261212T160627Z-S02-abe5a42-40a3>\\work\\src\\sandbox_app\\summary.py. Fix these, or say why not (failing tests are expected while you write them before the code):\r\n\r\nruff check:\r\nsrc\\sandbox_app\\summary.py:3"
+    },
+    {
+      "kind": "file_matches",
+      "level": "advisory",
+      "spec": {
+        "file": "src/sandbox_app/summary.py",
+        "not_regex": "^import json$"
+      },
+      "passed": true,
+      "detail": "\"\"\"Order summary helpers.\"\"\"\n\nfrom decimal import Decimal\n\n\ndef summary(total: Decimal) -> str:\n    return f\"Total: {total}\"\n"
+    }
+  ],
+  "by": "agent"
+}

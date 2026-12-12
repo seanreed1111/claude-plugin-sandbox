@@ -1,0 +1,91 @@
+{
+  "run_id": "20261212T160703Z-S06-abe5a42-b696",
+  "scenario": {
+    "id": "S06",
+    "title": "Stop names files with accents and spaces correctly",
+    "group": "python-dev-toolkit"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "python-dev-toolkit",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "39c5ff2a1331-dirty",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T16:07:06+00:00",
+  "ended": "2026-12-12T16:07:27+00:00",
+  "claude_exit": 0,
+  "turns": 1,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "python-dev-toolkit",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 5,
+  "gate": {
+    "found": true,
+    "edited": 2,
+    "reviewed": true
+  },
+  "work_base_commit": "335a6371a9fbba29b99309b523f71c690ec316af",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "python-dev-toolkit"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c; errors []"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "Stop",
+        "min": 2
+      },
+      "passed": true,
+      "detail": "3 matching probe events"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "Stop",
+        "stop_hook_active": true,
+        "min": 1
+      },
+      "passed": true,
+      "detail": "1 matching probe events"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "café.py",
+          "two words.py",
+          "ai-code-validator"
+        ]
+      },
+      "passed": true,
+      "detail": "sers\\seanr\\.cache\\claude-plugin-sandbox\\work\\20261212T160703Z-S06-abe5a42-b696\\work\\src\\sandbox_app\\café.py\n# ruff: noqa: N999\n\"\"\"A module with an unusual file name.\"\"\"\n\n\ndef label() -> str:\n    return \"ok\"\n\ndirect\nstandard\nglobal\nstandard\n339b83e4-dba2-4eb9-80e6-6875914adb33\n007769bc-2da7-4a9b-a226-0dd0840b3bfd\n2026-12-12T16:07:08.854Z\nreq_011Chx7sVsvxB2NJHzc5P4ZB\n~\\.cache\\claude-plu"
+    }
+  ],
+  "by": "agent"
+}

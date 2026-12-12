@@ -1,0 +1,70 @@
+{
+  "run_id": "20261212T155442Z-S04-abe5a42-3d77",
+  "scenario": {
+    "id": "S04",
+    "title": "ty reports a wrong return type",
+    "group": "python-dev-toolkit"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "python-dev-toolkit",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "31bae20d60ec",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T15:54:44+00:00",
+  "ended": "2026-12-12T15:55:40+00:00",
+  "claude_exit": 0,
+  "turns": 1,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "python-dev-toolkit",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 8,
+  "gate": {
+    "found": true,
+    "edited": 2,
+    "reviewed": true
+  },
+  "work_base_commit": "525f70f2ed411702ed09dadc13433b1df25bb0ea",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "python-dev-toolkit"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c; errors []"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "python-dev-toolkit checks failed",
+          "ty check",
+          "Return type does not match"
+        ]
+      },
+      "passed": true,
+      "detail": "ed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c/hooks/gate.py edit]: python-dev-toolkit checks failed after editing <20261212T155442Z-S04-abe5a42-3d77>\\work\\src\\sandbox_app\\counting.py. Fix these, or say why not (failing tests are expected while you write them before the code):\r\n\r\nty check:\r\nerror[invalid-explicit-return"
+    }
+  ],
+  "by": "agent"
+}

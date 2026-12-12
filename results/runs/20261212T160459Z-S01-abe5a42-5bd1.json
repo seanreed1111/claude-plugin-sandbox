@@ -1,0 +1,79 @@
+{
+  "run_id": "20261212T160459Z-S01-abe5a42-5bd1",
+  "scenario": {
+    "id": "S01",
+    "title": "a clean Write gets no check failures",
+    "group": "python-dev-toolkit"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "python-dev-toolkit",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "39c5ff2a1331-dirty",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T16:05:01+00:00",
+  "ended": "2026-12-12T16:06:27+00:00",
+  "claude_exit": 0,
+  "turns": 1,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "python-dev-toolkit",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 11,
+  "gate": {
+    "found": true,
+    "edited": 2,
+    "reviewed": true
+  },
+  "work_base_commit": "d8d9d3c9343f302777612ebc193e4586211d9dc7",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "python-dev-toolkit"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c; errors []"
+    },
+    {
+      "kind": "probe_count",
+      "level": "required",
+      "spec": {
+        "event": "PostToolUse",
+        "file": "src/sandbox_app/shipping.py",
+        "min": 1
+      },
+      "passed": true,
+      "detail": "1 matching probe events"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "python-dev-toolkit checks failed"
+        ]
+      },
+      "passed": true,
+      "detail": "none found"
+    }
+  ],
+  "by": "agent"
+}
