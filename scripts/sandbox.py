@@ -433,6 +433,25 @@ def select(scenarios: list[Scenario], wanted: list[str]) -> list[Scenario]:
     return chosen
 
 
+def lint_history(where: Path, j: int, item: Any, folder: Path) -> list[str]:
+    """Problems with one `history` item: `file` or `files` (not both), existing files, sane commits."""
+    if not isinstance(item, dict):
+        return [f"{where}: history item {j} must be a table"]
+    problems = [f"{where}: history item {j} has unknown key {k!r}" for k in set(item) - {"file", "files", "commits"}]
+    if ("file" in item) == ("files" in item):
+        return [*problems, f"{where}: history item {j} needs exactly one of file or files"]
+    names = item["files"] if "files" in item else [item["file"]]
+    if not isinstance(names, list) or not names:
+        return [*problems, f"{where}: history item {j}: files must be a non-empty list"]
+    for name in names:
+        if not isinstance(name, str) or not any((root / name).is_file() for root in (folder / "files", PROJECT_DIR)):
+            problems.append(f"{where}: history item {j}: {name!r} isn't in the scenario's files/ or the baseline project")
+    commits = item.get("commits", 1)
+    if not isinstance(commits, int) or isinstance(commits, bool) or not 1 <= commits <= 200:
+        problems.append(f"{where}: history item {j}: commits must be 1..200")
+    return problems
+
+
 def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[str]:
     problems: list[str] = []
     seen: dict[str, Path] = {}
@@ -479,6 +498,8 @@ def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[s
                 problems.append(f"{where}: check {i} level must be required or advisory")
             for key in set(chk) - CHECK_FIELDS[kind] - {"kind", "level"}:
                 problems.append(f"{where}: check {i} ({kind}) doesn't take {key!r}")
+        for j, item in enumerate(d.get("history", []), 1):
+            problems += lint_history(where, j, item, sc.folder)
         write_files = {w.get("file") for w in sc.writes}
         for rpath, rd in sc.replays:
             rwhere = rpath.relative_to(REPO_ROOT)
@@ -545,6 +566,13 @@ def git(work: Path, *args: str) -> str:
     return run_cmd(["git", "-C", str(work), *args], env=env).stdout
 
 
+def history_files(item: dict[str, Any]) -> list[str]:
+    """The files one `history` item touches in each of its commits: `file`, or all of `files`."""
+    if "files" in item:
+        return [str(name) for name in item["files"]]
+    return [str(item["file"])]
+
+
 def build_work_copy(sc: Scenario, work: Path) -> None:
     """Baseline project + scenario files, its own git repo, tools synced. Never inside the repo."""
     if work.resolve().is_relative_to(REPO_ROOT):
@@ -564,12 +592,13 @@ def build_work_copy(sc: Scenario, work: Path) -> None:
     git(work, "add", "-A")
     git(work, "commit", "-q", "-m", "baseline")
     for item in sc.data.get("history", []):
-        target = work / item["file"]
+        names = history_files(item)
         for i in range(int(item.get("commits", 1))):
-            with target.open("a", encoding="utf-8") as handle:
-                handle.write(f"# change {i + 1}\n")
-            git(work, "add", item["file"])
-            git(work, "commit", "-q", "-m", f"change {i + 1} to {item['file']}")
+            for name in names:
+                with (work / name).open("a", encoding="utf-8") as handle:
+                    handle.write(f"# change {i + 1}\n")
+            git(work, "add", *names)
+            git(work, "commit", "-q", "-m", f"change {i + 1} to {', '.join(names)}")
     copy_overlay(sc.folder / "dirty", work)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
