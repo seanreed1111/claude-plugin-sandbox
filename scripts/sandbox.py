@@ -454,7 +454,9 @@ def lint_history(where: Path, j: int, item: Any, folder: Path) -> list[str]:
     if kinds[0] == "overlay":
         name = item["overlay"]
         if not isinstance(name, str) or name in RESERVED_FOLDERS or not (folder / name).is_dir():
-            problems.append(f"{where}: history item {j}: overlay {name!r} must be a folder next to scenario.toml (not files, dirty or replay)")
+            problems.append(
+                f"{where}: history item {j}: overlay {name!r} must be a folder next to scenario.toml (not files, dirty or replay)"
+            )
         if "commits" in item:
             problems.append(f"{where}: history item {j}: an overlay is one commit; drop commits")
         return problems
@@ -462,8 +464,12 @@ def lint_history(where: Path, j: int, item: Any, folder: Path) -> list[str]:
     if not isinstance(names, list) or not names:
         return [*problems, f"{where}: history item {j}: files must be a non-empty list"]
     for name in names:
-        if not isinstance(name, str) or not any((root / name).is_file() for root in (folder / "files", PROJECT_DIR)):
-            problems.append(f"{where}: history item {j}: {name!r} isn't in the scenario's files/ or the baseline project")
+        if not isinstance(name, str) or not any(
+            (root / name).is_file() for root in (folder / "files", PROJECT_DIR)
+        ):
+            problems.append(
+                f"{where}: history item {j}: {name!r} isn't in the scenario's files/ or the baseline project"
+            )
     commits = item.get("commits", 1)
     if not isinstance(commits, int) or isinstance(commits, bool) or not 1 <= commits <= 200:
         problems.append(f"{where}: history item {j}: commits must be 1..200")
@@ -480,7 +486,9 @@ def lint_dates(where: Path, d: dict[str, Any]) -> list[str]:
     previous, problems = base, []
     for age in ages:
         if age > previous:
-            problems.append(f"{where}: history must go from older to newer (days_ago {age} comes after {previous})")
+            problems.append(
+                f"{where}: history must go from older to newer (days_ago {age} comes after {previous})"
+            )
         previous = min(previous, age)
     return problems
 
@@ -647,7 +655,9 @@ def build_work_copy(sc: Scenario, work: Path) -> None:
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
     run_cmd(["uv", "sync", "--frozen", "--quiet"], cwd=work, env=env, timeout=900)
     # Absolute: as argv[0] a relative path is looked up from the runner's folder, not the work copy's.
-    venv_python = str(work / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"))
+    venv_python = str(
+        work / (".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python")
+    )
     for command in sc.data.get("setup_commands", []):
         argv = [str(part).replace("{venv_python}", venv_python) for part in command]
         run_cmd(argv, cwd=work, env=env, timeout=900)
