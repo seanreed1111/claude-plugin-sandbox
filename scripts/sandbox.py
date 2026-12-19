@@ -605,15 +605,24 @@ def gate_dirs(base: Path, session: str) -> list[Path]:
     return [p for p in base.rglob(safe) if p.is_dir() and p.parent.name == "gate"]
 
 
+def marker_names(folder: Path) -> set[str]:
+    """Names of the marker files in `folder`, leaving out dotfiles; empty when it doesn't exist."""
+    if not folder.is_dir():
+        return set()
+    return {m.name for m in folder.iterdir() if not m.name.startswith(".")}
+
+
 def gate_summary(base: Path, session: str) -> dict[str, Any]:
+    """python-dev-toolkit's gate state for a session.
+
+    The gate keeps one marker per edited file in `edited/` and, once a review covers that file, a
+    snapshot under the same name in `reviewed-files/`. Reviewed means at least one file was edited
+    and every edited file has a snapshot.
+    """
     dirs = gate_dirs(base, session) if base.exists() else []
-    edited = sum(
-        1
-        for d in dirs
-        for m in (d / "edited").glob("*")
-        if (d / "edited").is_dir() and not m.name.startswith(".")
-    )
-    reviewed = any((d / "reviewed").is_file() for d in dirs)
+    edited_by_dir = [(marker_names(d / "edited"), marker_names(d / "reviewed-files")) for d in dirs]
+    edited = sum(len(names) for names, _ in edited_by_dir)
+    reviewed = edited > 0 and all(names <= snaps for names, snaps in edited_by_dir)
     return {"found": bool(dirs), "edited": edited, "reviewed": reviewed}
 
 
