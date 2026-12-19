@@ -1,0 +1,82 @@
+id = "C11"
+title = "A repo's [tool.codehealth] table changes thresholds, exclusions and the hotspot window"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# The work copy's pyproject.toml gets a [tool.codehealth] table appended: arguments = 3, exclude = generated/ and
+# .claude/ (plus .venv, because exclude replaces the default list), hotspot_window = "6 months ago".
+# files/: four_args.py (four parameters: a smell only because of the config) and generated/noisy.py (seven
+# parameters, but excluded).
+setup_commands = [
+  ["{venv_python}", "-c", '''
+import pathlib
+config = [
+    "",
+    "[tool.codehealth]",
+    'exclude = ["**/.venv/**", "**/__pycache__/**", "**/generated/**", ".claude/**"]',
+    'hotspot_window = "6 months ago"',
+    "",
+    "[tool.codehealth.thresholds]",
+    "arguments = 3",
+    "",
+]
+path = pathlib.Path("pyproject.toml")
+path.write_text(path.read_text(encoding="utf-8") + "\n".join(config), encoding="utf-8", newline="\n")
+'''],
+]
+prompt = "Call the codehealth MCP server's code_health_review tool once with detail set to true and no other arguments, then its list_hotspots tool once with no arguments. Tell me which files were reviewed, which smells were found, the thresholds the review used and the window the hotspots covered."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__code_health_review"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__list_hotspots"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# The repo's threshold is echoed, and with it a four-parameter function is a smell.
+[[check]]
+kind = "text"
+contains = ['"arguments":3', '"kind":"many_arguments","function":"pack","line":4,"metric":"arguments","value":4,"threshold":3']
+level = "required"
+
+# Excluded: the generated folder and the sandbox's own probe hook never show up, in either tool.
+[[check]]
+kind = "no_text"
+regex = '"path":"(src/sandbox_app/generated/noisy|\.claude/probe)\.py"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"files_analysed":8']
+level = "required"
+
+# The window comes from hotspot_window when the call gives no since.
+[[check]]
+kind = "text"
+contains = ['"since":"6 months ago"']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["four_args", "6 months"]
+scope = "main"
+level = "advisory"

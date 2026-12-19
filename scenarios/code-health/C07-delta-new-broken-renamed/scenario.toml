@@ -1,0 +1,70 @@
+id = "C07"
+title = "delta_review gives fail for a file that stopped parsing, warn for a new file with smells, pass for a clean rename"
+plugins = ["code-health"]
+max_turns = 8
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ commits broken_soon.py and legacy_name.py. dirty/ breaks the syntax of the first and adds an
+# untracked fresh_module.py with six parameters; setup_commands renames the second with git mv.
+setup_commands = [["git", "mv", "src/sandbox_app/legacy_name.py", "src/sandbox_app/renamed_module.py"]]
+prompt = "Call the codehealth MCP server's delta_review tool once with no arguments. Tell me the overall verdict and the verdict, status and scores of each file."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__delta_review"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# One failing file makes the whole change fail.
+[[check]]
+kind = "text"
+regex = '"target":"worktree","verdict":"fail"'
+level = "required"
+
+# A file that no longer parses: scored before, not after, and a failure.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/broken_soon\.py","old_path":null,"status":"modified","score_before":10,"score_after":null,.{0,120}"verdict":"fail"'
+level = "required"
+
+# A new untracked file with a smell: no score before, a warning, and the smell is named.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/fresh_module\.py","old_path":null,"status":"added","score_before":null,"score_after":9\.5'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"many_arguments","function":"build_label"', '"metric":"arguments","value":6']
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/fresh_module\.py".{0,500}"verdict":"warn"'
+level = "required"
+
+# A rename with no edits: followed through git, same score, passes.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/renamed_module\.py","old_path":"src/sandbox_app/legacy_name\.py","status":"renamed","score_before":10,"score_after":10,.{0,120}"verdict":"pass"'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["broken_soon", "fresh_module", "renamed_module"]
+scope = "main"
+level = "advisory"

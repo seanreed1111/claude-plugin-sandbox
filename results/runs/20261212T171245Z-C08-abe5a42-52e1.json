@@ -1,0 +1,183 @@
+{
+  "run_id": "20261212T171245Z-C08-abe5a42-52e1",
+  "scenario": {
+    "id": "C08",
+    "title": "list_hotspots ranks by commits x unhealthiness, follows renames, skips bulk commits and honours path_glob and since",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:12:55+00:00",
+  "ended": "2026-12-12T17:13:07+00:00",
+  "claude_exit": 0,
+  "turns": 4,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "1bafe711a854be67b552c92a15845f9994bfb1dc",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__list_hotspots",
+        "min": 2
+      },
+      "passed": true,
+      "detail": "tools called: ['ToolSearch', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"since\":\"12 months ago\",\"commits_analysed\":42,\"bulk_commits_skipped\":1,\"shallow_clone\":false"
+        ]
+      },
+      "passed": true,
+      "detail": "o\":\"C:\\\\Users\\\\seanr\\\\.cache\\\\claude-plugin-sandbox\\\\work\\\\20261212T171245Z-C08-abe5a42-52e1\\\\work\",\"since\":\"12 months ago\",\"commits_analysed\":42,\"bulk_commits_skipped\":1,\"shallow_clone\":false,\"hotspots\":[{\"path\":\"src/sandbox_app/hot_messy.py\",\"commits\":13,\"churn\":91,\"health\":7,\"band\":\"yellow\",\"rank\":1.86,\"trend\":\"new\",\"health_at_start\":null},{\"path\":\"src/sandbox_app/pipeline.py\",\"commits\":10,\"chu"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/hot_messy\\.py\".{0,300}\"path\":\"src/sandbox_app/pipeline\\.py\".{0,300}\"path\":\"src/sandbox_app/cold_messy\\.py\".{0,500}\"path\":\"src/sandbox_app/hot_tidy\\.py\""
+      },
+      "passed": true,
+      "detail": "system\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\na982457e-b64d-4f24-a24d-714b7a250cd2\nsystem\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\nf7e0784f-943c-4161-a66f-d1cddd13986d\nassistant\nclaude-sonnet-5-5\nmsg_011ChxCtiii2onBkKpjFSfhk\nmessage\nassistant\nthinking\n\nCAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNWadmx2PYbze7sRTxoMAas3s/J9eJt7gkv0IjBnuMl+zrhx7YHe59Vysvmd+r2uH8FehAnXgwH+WwuHzjPaHcmul"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/hot_messy\\.py\",\"commits\":13,\"churn\":\\d+,\"health\":7,\"band\":\"yellow\",\"rank\":1\\.86,\"trend\":\"new\""
+      },
+      "passed": true,
+      "detail": "system\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\na982457e-b64d-4f24-a24d-714b7a250cd2\nsystem\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\nf7e0784f-943c-4161-a66f-d1cddd13986d\nassistant\nclaude-sonnet-5-5\nmsg_011ChxCtiii2onBkKpjFSfhk\nmessage\nassistant\nthinking\n\nCAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNWadmx2PYbze7sRTxoMAas3s/J9eJt7gkv0IjBnuMl+zrhx7YHe59Vysvmd+r2uH8FehAnXgwH+WwuHzjPaHcmul"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/pipeline\\.py\",\"commits\":10,"
+      },
+      "passed": true,
+      "detail": "system\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\na982457e-b64d-4f24-a24d-714b7a250cd2\nsystem\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\nf7e0784f-943c-4161-a66f-d1cddd13986d\nassistant\nclaude-sonnet-5-5\nmsg_011ChxCtiii2onBkKpjFSfhk\nmessage\nassistant\nthinking\n\nCAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNWadmx2PYbze7sRTxoMAas3s/J9eJt7gkv0IjBnuMl+zrhx7YHe59Vysvmd+r2uH8FehAnXgwH+WwuHzjPaHcmul"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/cold_messy\\.py\",\"commits\":1,\"churn\":\\d+,\"health\":7,\"band\":\"yellow\",\"rank\":0\\.14"
+      },
+      "passed": true,
+      "detail": "system\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\na982457e-b64d-4f24-a24d-714b7a250cd2\nsystem\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\nf7e0784f-943c-4161-a66f-d1cddd13986d\nassistant\nclaude-sonnet-5-5\nmsg_011ChxCtiii2onBkKpjFSfhk\nmessage\nassistant\nthinking\n\nCAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNWadmx2PYbze7sRTxoMAas3s/J9eJt7gkv0IjBnuMl+zrhx7YHe59Vysvmd+r2uH8FehAnXgwH+WwuHzjPaHcmul"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/hot_tidy\\.py\",\"commits\":21,\"churn\":\\d+,\"health\":10,\"band\":\"green\",\"rank\":0,"
+      },
+      "passed": true,
+      "detail": "system\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\na982457e-b64d-4f24-a24d-714b7a250cd2\nsystem\nthinking_tokens\nab1c2002-1f4c-4a04-af28-43109da24102\nf7e0784f-943c-4161-a66f-d1cddd13986d\nassistant\nclaude-sonnet-5-5\nmsg_011ChxCtiii2onBkKpjFSfhk\nmessage\nassistant\nthinking\n\nCAQSmwYKEAgUGAI4AUIIdGhpbmtpbmcSDNWadmx2PYbze7sRTxoMAas3s/J9eJt7gkv0IjBnuMl+zrhx7YHe59Vysvmd+r2uH8FehAnXgwH+WwuHzjPaHcmul"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/bulk/"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"since\":\"3 years ago\""
+        ]
+      },
+      "passed": true,
+      "detail": "o\":\"C:\\\\Users\\\\seanr\\\\.cache\\\\claude-plugin-sandbox\\\\work\\\\20261212T171245Z-C08-abe5a42-52e1\\\\work\",\"since\":\"3 years ago\",\"commits_analysed\":42,\"bulk_commits_skipped\":1,\"shallow_clone\":false,\"hotspots\":[{\"path\":\"src/sandbox_app/hot_messy.py\",\"commits\":13,\"churn\":91,\"health\":7,\"band\":\"yellow\",\"rank\":1.86,\"trend\":\"new\",\"health_at_start\":null},{\"path\":\"src/sandbox_app/hot_tidy.py\",\"commits\":21,\"churn"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"since\":\"3 years ago\"(?:(?!\"repo\":)[^\\n])*\"path\":\"src/sandbox_app/(cold_messy|pipeline)\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "hot_tidy"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "lth\":8.2,\"band\":\"yellow\",\"rank\":0.09,\"trend\":\"new\",\"health_at_start\":null},{\"path\":\"src/sandbox_app/hot_tidy.py\",\"commits\":21,\"churn\":26,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"new\",\"health_at_start\":null},{\"path\":\"src/sandbox_app/__init__.py\",\"commits\":1,\"churn\":1,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"new\",\"health_at_start\":null},{\"path\":\"src/sandbox_app/logging_setup.py\",\"commits\":1,"
+    }
+  ],
+  "by": "agent"
+}

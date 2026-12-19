@@ -1,0 +1,55 @@
+id = "C12"
+title = "A typo in [tool.codehealth] fails every tool with CH003 and names the bad key"
+plugins = ["code-health"]
+max_turns = 8
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# The work copy's pyproject.toml gets a [tool.codehealth] table with a key that doesn't exist (colour),
+# so settings validation fails and no tool can run.
+setup_commands = [
+  ["{venv_python}", "-c", '''
+import pathlib
+path = pathlib.Path("pyproject.toml")
+path.write_text(path.read_text(encoding="utf-8") + '\n[tool.codehealth]\ncolour = "red"\n', encoding="utf-8", newline="\n")
+'''],
+]
+prompt = "Call the codehealth MCP server's code_health_review tool once with no arguments, then its list_hotspots tool once with no arguments. Do not retry either call. Say whether each one worked and quote the error code, the problem and the suggested fix if there was one."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__"
+min = 2
+level = "required"
+
+# The error names its code, the file and table, the key, and what to do.
+[[check]]
+kind = "text"
+contains = ["CH003", "[tool.codehealth] in pyproject.toml is invalid", "colour", "Fix or remove the setting"]
+level = "required"
+
+# A bad config is refused outright: no scores came back, and nothing crashed.
+[[check]]
+kind = "no_text"
+regex = '"files_analysed":|"hotspots":\['
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "Traceback|Internal error"
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["CH003", "colour"]
+scope = "main"
+level = "advisory"

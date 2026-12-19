@@ -60,7 +60,8 @@ Anything else (scenarios, runner, baseline, CI, docs) goes through a pull reques
   `python3 scripts/sandbox.py lint`.
 - Put the files Claude must write in `[[write]]` tables; the runner builds the prompt from them.
   Hook checks are `required`; anything that depends on what Claude chooses to do next is `advisory`.
-- Add a replay twin under `replay/` when the hook behaviour can be replayed, and run `replay`.
+- Add a replay twin under `replay/` when the hook behaviour or the MCP tool calls can be replayed
+  (see scenarios/README.md), and run `replay`.
 - Live: run it 3 times (`--repeat 3`). It must pass all 3 before a PR to main.
 
 ## Reporting

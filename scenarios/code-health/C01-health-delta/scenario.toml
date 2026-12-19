@@ -2,12 +2,18 @@ id = "C01"
 title = "/code-health:health reports the uncommitted change that made messy.py worse"
 plugins = ["code-health"]
 max_turns = 10
-allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth", "Skill(code-health:code-health-review)"]
 prompt = "/code-health:health"
 
 [[check]]
 kind = "plugin_loaded"
 plugin = "code-health"
+level = "required"
+
+# A denied tool call (the run has no one to approve it) must fail the scenario, not pass quietly.
+[[check]]
+kind = "no_text"
+contains = ["Permission for this tool use was denied"]
 level = "required"
 
 [[check]]

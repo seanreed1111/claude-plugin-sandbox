@@ -1,0 +1,84 @@
+id = "C03"
+title = "code_health_review names function, line and metric for every kind of smell"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ holds one small module per smell (catalog_*.py) plus a clean one and a test with 9 asserts.
+# Expected values were measured with `codehealth review --detail` at plugin abe5a42 (defaults).
+prompt = "Call the codehealth MCP server's code_health_review tool once with detail set to true and paths [\"src/sandbox_app/catalog_*.py\", \"tests/test_catalog_asserts.py\"]. Then list each file with its score and each smell."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__code_health_review"
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# The tool's own answer, one check per smell so a failure names the smell that went missing.
+[[check]]
+kind = "text"
+contains = ['"kind":"brain_method"', '"function":"settle_invoice"', '"metric":"cyclomatic","value":27', '"severity":"red"']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"deep_nesting"', '"function":"first_late_line"']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"bumpy_road"', '"function":"split_rows"']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"many_arguments"', '"function":"create_order"', '"metric":"arguments","value":7']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"complex_conditional"', '"function":"can_ship"']
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"kind":"large_assertion_block"', '"function":"test_helpers_in_one_long_block"', '"metric":"asserts","value":9']
+level = "required"
+
+# A file with no smells scores 10 and lists none.
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/catalog_clean\.py","score":10,"band":"green","lines":\d+,"smell_count":0'
+level = "required"
+
+# The worst file is reported first, and the paths filter kept every other file out.
+[[check]]
+kind = "text"
+regex = '"files":\[\{"path":"src/sandbox_app/catalog_brain\.py"'
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = '"path":"src/sandbox_app/(pricing|settings|logging_setup)\.py"'
+level = "required"
+
+# What Claude says about it depends on Claude.
+[[check]]
+kind = "text"
+contains = ["settle_invoice", "catalog_brain"]
+scope = "main"
+level = "advisory"

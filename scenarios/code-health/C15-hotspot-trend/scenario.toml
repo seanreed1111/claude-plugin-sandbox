@@ -1,0 +1,85 @@
+id = "C15"
+title = "list_hotspots reports a file's trend against the start of the window, and since moves the window"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# The baseline commit is 400 days old, outside the default 12-month window. Then, from older to newer:
+#   30 days ago  later/ is applied: improving.py is refactored (7 -> 10), worsening.py grows a brain method (10 -> 7)
+#   10 days ago  steady.py is edited 3 times (health stays 10)
+#    5 days ago  improving.py x2;  3 days ago  worsening.py x2
+# ancient.py (messy, 7) is only in the baseline, so it has no commit inside the default window.
+# Expected values measured with `codehealth hotspots` at plugin abe5a42.
+baseline_days_ago = 400
+history = [
+  { overlay = "later", days_ago = 30 },
+  { file = "src/sandbox_app/steady.py", commits = 3, days_ago = 10 },
+  { file = "src/sandbox_app/improving.py", commits = 2, days_ago = 5 },
+  { file = "src/sandbox_app/worsening.py", commits = 2, days_ago = 3 },
+]
+prompt = "Call the codehealth MCP server's list_hotspots tool twice, one after the other. Call 1: no arguments. Call 2: since \"2 years ago\". For each call list every file with its commits, health, rank, trend and health at the start of the window."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__list_hotspots"
+min = 2
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# Call 1: 12 months. Health fell, rose and held, measured against the last commit before the window.
+[[check]]
+kind = "text"
+regex = '"since":"12 months ago","commits_analysed":8,'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/worsening\.py","commits":3,"churn":\d+,"health":7,"band":"yellow","rank":3,"trend":"down","health_at_start":10'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/improving\.py","commits":3,"churn":\d+,"health":10,"band":"green","rank":0,"trend":"up","health_at_start":7'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/steady\.py","commits":3,"churn":\d+,"health":10,"band":"green","rank":0,"trend":"flat","health_at_start":10'
+level = "required"
+
+# A file with no commit in the window isn't listed, however messy it is.
+[[check]]
+kind = "no_text"
+regex = '"since":"12 months ago"(?:(?!"repo":)[^\n])*"path":"src/sandbox_app/ancient\.py"'
+level = "required"
+
+# Call 2: a wider window reaches the baseline commit, so ancient.py appears and nothing has an earlier commit to compare with.
+[[check]]
+kind = "text"
+regex = '"since":"2 years ago"(?:(?!"repo":)[^\n])*"path":"src/sandbox_app/ancient\.py"'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/improving\.py","commits":4,"churn":\d+,"health":10,"band":"green","rank":0,"trend":"new","health_at_start":null'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["worsening", "improving"]
+scope = "main"
+level = "advisory"

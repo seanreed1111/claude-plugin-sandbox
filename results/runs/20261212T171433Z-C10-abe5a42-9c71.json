@@ -1,0 +1,142 @@
+{
+  "run_id": "20261212T171433Z-C10-abe5a42-9c71",
+  "scenario": {
+    "id": "C10",
+    "title": "Bad input comes back as a coded tool error with a fix (CH002, CH004), and the server keeps working",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:14:35+00:00",
+  "ended": "2026-12-12T17:14:46+00:00",
+  "claude_exit": 0,
+  "turns": 5,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "bda4d82133a975a8bae865f4f44cde7a3d9ff5b3",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__",
+        "min": 3
+      },
+      "passed": true,
+      "detail": "tools called: ['ToolSearch', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__delta_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "CH002",
+          "no-such-branch",
+          "Check that the ref or path exists"
+        ]
+      },
+      "passed": true,
+      "detail": "ckDfX\nDelta Review\ncodehealth\ndelta_review\nuser\nuser\ntool_result\nError executing tool delta_review: CH002: git rev-parse --verify no-such-branch^{commit} failed: fatal: Needed a single revision Fix: Check that the ref or path exists (git log, git branch -a).\ntoolu_01UTwBQY1Gr3Y3EbNtPckDfX\nd9be9e4b-9fc6-4086-8e06-5fedb9416765\n99e9111f-0fb3-4e26-84a1-8abca55886ee\n2026-12-12T17:14:39.930Z\nError: Erro"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "CH004",
+          "not a real date",
+          "Use a git date such as"
+        ]
+      },
+      "passed": true,
+      "detail": "Sj\nList Hotspots\ncodehealth\nlist_hotspots\nuser\nuser\ntool_result\nError executing tool list_hotspots: CH004: git did not understand the date 'not a real date': it reads as now, so the window would be empty. Fix: Use a git date such as '6 months ago', '2 years ago' or '2025-01-31'.\ntoolu_01FvgdVxGTdRWKyUnw9FQVSj\nd9be9e4b-9fc6-4086-8e06-5fedb9416765\na01bbd48-4ea4-475c-9481-3ba2a27363d3\n2026-12-12T17:1"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"files_analysed\":0,\"average_score\":null"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD248xPWYu7XHGnqad9\nmessage\nassistant\ntool_use\ntoolu_011JVRcRJYjDcugQrDJQP5PW\nToolSearch\nselect:mcp__plugin_code-health_codehealth__delta_review,mcp__plugin_code-health_codehealth__list_hotspots,mcp__plugin_code-health_codehealth__code_health_review\ndirect\nstandard\nglobal\nstandard\nd9be9e4b-9fc6-4086-8e06-5fedb9416765\n7ab8c763-6fd3-43d6-8ff5-01715dadfddd\n2026-12"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "No Python files matched"
+        ]
+      },
+      "passed": true,
+      "detail": "\"bumps\":2,\"bool_ops\":3,\"function_lines\":70,\"arguments\":5,\"module_lines\":600,\"asserts\":8},\"summary\":\"No Python files matched.\"}\nd9be9e4b-9fc6-4086-8e06-5fedb9416765\n42bb5b01-41c2-4c7f-afa9-f6fdc6da212a\n2026-12-12T17:14:42.773Z\n{\"repo\":\"C:\\\\Users\\\\seanr\\\\.cache\\\\claude-plugin-sandbox\\\\work\\\\20261212T171433Z-C10-abe5a42-9c71\\\\work\",\"ref\":\"worktree\",\"files_analysed\":0,\"average_score\":null,\"bands\":{\"gr"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "Traceback|unexpected error|Internal error"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?s)CH002.*CH004|CH004.*CH002",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxD248xPWYu7XHGnqad9\nmessage\nassistant\ntool_use\ntoolu_011JVRcRJYjDcugQrDJQP5PW\nToolSearch\nselect:mcp__plugin_code-health_codehealth__delta_review,mcp__plugin_code-health_codehealth__list_hotspots,mcp__plugin_code-health_codehealth__code_health_review\ndirect\nstandard\nglobal\nstandard\nd9be9e4b-9fc6-4086-8e06-5fedb9416765\n7ab8c763-6fd3-43d6-8ff5-01715dadfddd\n2026-12"
+    }
+  ],
+  "by": "agent"
+}

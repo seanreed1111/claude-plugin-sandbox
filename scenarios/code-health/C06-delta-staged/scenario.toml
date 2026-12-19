@@ -1,0 +1,81 @@
+id = "C06"
+title = "delta_review target staged looks only at staged changes; the default looks at everything"
+plugins = ["code-health"]
+max_turns = 10
+allow_tools = ["mcp__plugin_code-health_codehealth", "mcp__codehealth"]
+# files/ commits two small modules. dirty/ worsens both (staged_a gets deep nesting, staged_b six
+# parameters) and setup_commands stages only staged_a, so the index and the worktree differ.
+setup_commands = [["git", "add", "src/sandbox_app/staged_a.py"]]
+prompt = "Call the codehealth MCP server's delta_review tool twice, one after the other. First with target \"staged\". Then with no arguments. For each call say which files it reported and the verdict."
+
+[[check]]
+kind = "plugin_loaded"
+plugin = "code-health"
+level = "required"
+
+[[check]]
+kind = "mcp_server"
+server = "codehealth"
+status = "connected"
+level = "required"
+
+[[check]]
+kind = "tool_called"
+regex = "codehealth__delta_review"
+min = 2
+level = "required"
+
+[[check]]
+kind = "no_text"
+regex = "CH00[1-4]"
+level = "required"
+
+# Staged: one file, the staged one, which got deeper nesting.
+[[check]]
+kind = "text"
+regex = '"target":"staged","verdict":"fail"'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '"path":"src/sandbox_app/staged_a\.py","old_path":null,"status":"modified","score_before":10,"score_after":9'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '1 Python files? changed .{0,60} and staged'
+level = "required"
+
+# From the staged result up to the next result, the unstaged file must not show up.
+[[check]]
+kind = "no_text"
+regex = '"target":"staged"(?:(?!"target":"worktree")[^\n])*"path":"src/sandbox_app/staged_b\.py"'
+level = "required"
+
+# Worktree: both files, and staged_b's six parameters are flagged.
+[[check]]
+kind = "text"
+regex = '"target":"worktree","verdict":"fail"'
+level = "required"
+
+[[check]]
+kind = "text"
+regex = '2 Python files? changed .{0,60} and worktree'
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ['"path":"src/sandbox_app/staged_b.py"', '"kind":"many_arguments","function":"label"', '"kind":"deep_nesting","function":"order_total"']
+level = "required"
+
+# The change was only read, never reset or committed.
+[[check]]
+kind = "git_status"
+changed = ["src/sandbox_app/staged_a.py", "src/sandbox_app/staged_b.py"]
+level = "required"
+
+[[check]]
+kind = "text"
+contains = ["staged_b"]
+scope = "main"
+level = "advisory"

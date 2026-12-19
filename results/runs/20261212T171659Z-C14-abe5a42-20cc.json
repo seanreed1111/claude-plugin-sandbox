@@ -1,0 +1,207 @@
+{
+  "run_id": "20261212T171659Z-C14-abe5a42-20cc",
+  "scenario": {
+    "id": "C14",
+    "title": "/code-health:hotspots runs the triage skill: gather hotspots, coupling and detail, then name three targets",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:17:03+00:00",
+  "ended": "2026-12-12T17:17:20+00:00",
+  "claude_exit": 0,
+  "turns": 9,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "2919a527d75ae652931acd427e8fd86df367d5b5",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "Permission for this tool use was denied"
+        ]
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "^Skill$"
+      },
+      "passed": true,
+      "detail": "tools called: ['Grep', 'Read', 'Skill', 'mcp__plugin_code-health_codehealth__change_coupling', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__list_hotspots"
+      },
+      "passed": true,
+      "detail": "tools called: ['Grep', 'Read', 'Skill', 'mcp__plugin_code-health_codehealth__change_coupling', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/core/engine\\.py\",\"commits\":9,\"churn\":\\d+,\"health\":7,\"band\":\"yellow\",\"rank\":"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDCxskoSApX92DVxty4\nmessage\nassistant\ntool_use\ntoolu_01KdD3ekvpwJR2aDMvB9BCtV\nSkill\ncode-health:hotspot-triage\ndirect\nstandard\nglobal\nstandard\ne7d70947-6de3-4543-86e1-314cc77eeeb2\n88f2b80a-dc8f-48c2-9a99-f73efaee5161\n2026-12-12T17:17:06.530Z\nreq_011ChxDCxj5Y36FE7U9GeWef\ncode-health:hotspot-triage\nrate_limit_event\nrejected\nfive_hour\nallowed\nrejected\nallowed\n643e"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"commits_analysed\":9,\"bulk_commits_skipped\":0"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDCxskoSApX92DVxty4\nmessage\nassistant\ntool_use\ntoolu_01KdD3ekvpwJR2aDMvB9BCtV\nSkill\ncode-health:hotspot-triage\ndirect\nstandard\nglobal\nstandard\ne7d70947-6de3-4543-86e1-314cc77eeeb2\n88f2b80a-dc8f-48c2-9a99-f73efaee5161\n2026-12-12T17:17:06.530Z\nreq_011ChxDCxj5Y36FE7U9GeWef\ncode-health:hotspot-triage\nrate_limit_event\nrejected\nfive_hour\nallowed\nrejected\nallowed\n643e"
+    },
+    {
+      "kind": "file_matches",
+      "level": "required",
+      "spec": {
+        "file": "src/sandbox_app/core/engine.py",
+        "regex": "def settle_invoice"
+      },
+      "passed": true,
+      "detail": "\"\"\"The order engine: edited with almost every feature, and hard to edit.\"\"\"\n\nfrom typing import Any\n\n\ndef settle_invoice(invoice: dict[str, Any], rates: dict[str, float], today: int) -> dict[str, Any]:\n    \"\"\"Work out what is owed on an invoice, line by line.\"\"\"\n    result: dict[str, Any] = {\"id\": invoice[\"id\"], \"lines\": [], \"total\": 0.0, \"notes\": []}\n    currency = invoice.get(\"currency\", \"USD\")\n"
+    },
+    {
+      "kind": "git_status",
+      "level": "required",
+      "spec": {
+        "unchanged": [
+          "src/sandbox_app/legacy_report.py",
+          "src/sandbox_app/api/handlers.py"
+        ]
+      },
+      "passed": true,
+      "detail": "changed: []"
+    },
+    {
+      "kind": "tool_called",
+      "level": "advisory",
+      "spec": {
+        "regex": "codehealth__change_coupling"
+      },
+      "passed": true,
+      "detail": "tools called: ['Grep', 'Read', 'Skill', 'mcp__plugin_code-health_codehealth__change_coupling', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "tool_called",
+      "level": "advisory",
+      "spec": {
+        "regex": "codehealth__code_health_review"
+      },
+      "passed": true,
+      "detail": "tools called: ['Grep', 'Read', 'Skill', 'mcp__plugin_code-health_codehealth__change_coupling', 'mcp__plugin_code-health_codehealth__code_health_review', 'mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)young|few commits|short history|little history",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDCxskoSApX92DVxty4\nmessage\nassistant\ntool_use\ntoolu_01KdD3ekvpwJR2aDMvB9BCtV\nSkill\ncode-health:hotspot-triage\ndirect\nstandard\nglobal\nstandard\ne7d70947-6de3-4543-86e1-314cc77eeeb2\n88f2b80a-dc8f-48c2-9a99-f73efaee5161\n2026-12-12T17:17:06.530Z\nreq_011ChxDCxj5Y36FE7U9GeWef\ncode-health:hotspot-triage\nrate_limit_event\nrejected\nfive_hour\nallowed\nrejected\nallowed\n643e"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "engine.py",
+          "handlers.py",
+          "legacy_report.py"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "\":30,\"commits_analysed\":9,\"pairs\":[{\"a\":\"src/sandbox_app/api/handlers.py\",\"b\":\"src/sandbox_app/core/engine.py\",\"shared_commits\":7,\"commits_a\":7,\"commits_b\":9,\"percent\":87.5}],\"changed_without_tests\":[{\"source\":\"src/sandbox_app/core/engine.py\",\"test\":null,\"source_commits\":9,\"commits_without_test\":9},{\"source\":\"src/sandbox_app/api/handlers.py\",\"test\":null,\"source_commits\":7,\"commits_without_test\":7}"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)no test|without (its )?tests?|missing tests?|characteri[sz]ation",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDCxskoSApX92DVxty4\nmessage\nassistant\ntool_use\ntoolu_01KdD3ekvpwJR2aDMvB9BCtV\nSkill\ncode-health:hotspot-triage\ndirect\nstandard\nglobal\nstandard\ne7d70947-6de3-4543-86e1-314cc77eeeb2\n88f2b80a-dc8f-48c2-9a99-f73efaee5161\n2026-12-12T17:17:06.530Z\nreq_011ChxDCxj5Y36FE7U9GeWef\ncode-health:hotspot-triage\nrate_limit_event\nrejected\nfive_hour\nallowed\nrejected\nallowed\n643e"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "regex": "(?i)leave (it |that |this )?alone|leave .{0,40}alone|not worth|stable",
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDCxskoSApX92DVxty4\nmessage\nassistant\ntool_use\ntoolu_01KdD3ekvpwJR2aDMvB9BCtV\nSkill\ncode-health:hotspot-triage\ndirect\nstandard\nglobal\nstandard\ne7d70947-6de3-4543-86e1-314cc77eeeb2\n88f2b80a-dc8f-48c2-9a99-f73efaee5161\n2026-12-12T17:17:06.530Z\nreq_011ChxDCxj5Y36FE7U9GeWef\ncode-health:hotspot-triage\nrate_limit_event\nrejected\nfive_hour\nallowed\nrejected\nallowed\n643e"
+    }
+  ],
+  "by": "agent"
+}

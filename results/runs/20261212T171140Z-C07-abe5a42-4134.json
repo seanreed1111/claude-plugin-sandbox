@@ -1,0 +1,156 @@
+{
+  "run_id": "20261212T171140Z-C07-abe5a42-4134",
+  "scenario": {
+    "id": "C07",
+    "title": "delta_review gives fail for a file that stopped parsing, warn for a new file with smells, pass for a clean rename",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:11:42+00:00",
+  "ended": "2026-12-12T17:11:50+00:00",
+  "claude_exit": 0,
+  "turns": 2,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "d65f72e2f719dec5dc3f379e44978aa396b1135e",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__delta_review"
+      },
+      "passed": true,
+      "detail": "tools called: ['mcp__plugin_code-health_codehealth__delta_review']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"target\":\"worktree\",\"verdict\":\"fail\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxCoKanMhAnYHTYEYPGD\nmessage\nassistant\ntool_use\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nmcp__plugin_code-health_codehealth__delta_review\ndirect\nstandard\nglobal\nstandard\n09a8ef66-0b21-4996-8d69-0a45fbedd985\n25404714-88ac-4980-9f7d-9b3c701aba7e\n2026-12-12T17:11:45.780Z\nreq_011ChxCoKS6nVtQeTrFUwwFw\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nDelta Review\ncodehealth\ndelta_review\nrate_lim"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/broken_soon\\.py\",\"old_path\":null,\"status\":\"modified\",\"score_before\":10,\"score_after\":null,.{0,120}\"verdict\":\"fail\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxCoKanMhAnYHTYEYPGD\nmessage\nassistant\ntool_use\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nmcp__plugin_code-health_codehealth__delta_review\ndirect\nstandard\nglobal\nstandard\n09a8ef66-0b21-4996-8d69-0a45fbedd985\n25404714-88ac-4980-9f7d-9b3c701aba7e\n2026-12-12T17:11:45.780Z\nreq_011ChxCoKS6nVtQeTrFUwwFw\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nDelta Review\ncodehealth\ndelta_review\nrate_lim"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/fresh_module\\.py\",\"old_path\":null,\"status\":\"added\",\"score_before\":null,\"score_after\":9\\.5"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxCoKanMhAnYHTYEYPGD\nmessage\nassistant\ntool_use\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nmcp__plugin_code-health_codehealth__delta_review\ndirect\nstandard\nglobal\nstandard\n09a8ef66-0b21-4996-8d69-0a45fbedd985\n25404714-88ac-4980-9f7d-9b3c701aba7e\n2026-12-12T17:11:45.780Z\nreq_011ChxCoKS6nVtQeTrFUwwFw\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nDelta Review\ncodehealth\ndelta_review\nrate_lim"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "contains": [
+          "\"kind\":\"many_arguments\",\"function\":\"build_label\"",
+          "\"metric\":\"arguments\",\"value\":6"
+        ]
+      },
+      "passed": true,
+      "detail": "_module.py\",\"old_path\":null,\"status\":\"added\",\"score_before\":null,\"score_after\":9.5,\"smells_added\":[{\"kind\":\"many_arguments\",\"function\":\"build_label\",\"line\":4,\"metric\":\"arguments\",\"value\":6,\"threshold\":5,\"severity\":\"warn\",\"penalty\":0.5}],\"smells_fixed\":[],\"smells_worse\":[],\"functions_worse\":[{\"function\":\"build_label\",\"metric\":\"arguments\",\"before\":null,\"after\":6}],\"verdict\":\"warn\"},{\"path\":\"src/sand"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/fresh_module\\.py\".{0,500}\"verdict\":\"warn\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxCoKanMhAnYHTYEYPGD\nmessage\nassistant\ntool_use\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nmcp__plugin_code-health_codehealth__delta_review\ndirect\nstandard\nglobal\nstandard\n09a8ef66-0b21-4996-8d69-0a45fbedd985\n25404714-88ac-4980-9f7d-9b3c701aba7e\n2026-12-12T17:11:45.780Z\nreq_011ChxCoKS6nVtQeTrFUwwFw\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nDelta Review\ncodehealth\ndelta_review\nrate_lim"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/renamed_module\\.py\",\"old_path\":\"src/sandbox_app/legacy_name\\.py\",\"status\":\"renamed\",\"score_before\":10,\"score_after\":10,.{0,120}\"verdict\":\"pass\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxCoKanMhAnYHTYEYPGD\nmessage\nassistant\ntool_use\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nmcp__plugin_code-health_codehealth__delta_review\ndirect\nstandard\nglobal\nstandard\n09a8ef66-0b21-4996-8d69-0a45fbedd985\n25404714-88ac-4980-9f7d-9b3c701aba7e\n2026-12-12T17:11:45.780Z\nreq_011ChxCoKS6nVtQeTrFUwwFw\ntoolu_014rgtqWTAXsiJ2pwMcBRdTC\nDelta Review\ncodehealth\ndelta_review\nrate_lim"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "broken_soon",
+          "fresh_module",
+          "renamed_module"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "HEAD and main\",\"target\":\"worktree\",\"verdict\":\"fail\",\"gate\":\"warn\",\"files\":[{\"path\":\"src/sandbox_app/broken_soon.py\",\"old_path\":null,\"status\":\"modified\",\"score_before\":10,\"score_after\":null,\"smells_added\":[],\"smells_fixed\":[],\"smells_worse\":[],\"functions_worse\":[],\"verdict\":\"fail\"},{\"path\":\"src/sandbox_app/fresh_module.py\",\"old_path\":null,\"status\":\"added\",\"score_before\":null,\"score_after\":9.5,\"smel"
+    }
+  ],
+  "by": "agent"
+}

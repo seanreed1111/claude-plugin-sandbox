@@ -1,0 +1,162 @@
+{
+  "run_id": "20261212T171812Z-C15-abe5a42-fa9e",
+  "scenario": {
+    "id": "C15",
+    "title": "list_hotspots reports a file's trend against the start of the window, and since moves the window",
+    "group": "code-health"
+  },
+  "outcome": "pass",
+  "harness_note": "",
+  "plugins": [
+    {
+      "name": "code-health",
+      "repo": "seanreed1111/claude-plugins-for-python-devs",
+      "ref": "main",
+      "sha": "abe5a42c10a6ca1353f34d930784f2b7fd8ef43c",
+      "dirty": false
+    }
+  ],
+  "install": "plugin-dir",
+  "sandbox_commit": "cbf07d6b51c9",
+  "claude_code_version": "2.1.346",
+  "model_requested": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-5",
+  "started": "2026-12-12T17:18:16+00:00",
+  "ended": "2026-12-12T17:18:28+00:00",
+  "claude_exit": 0,
+  "turns": 3,
+  "permission_denials": [],
+  "loaded_plugins": [
+    "code-health",
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-verbs"
+  ],
+  "plugin_errors": "[]",
+  "probe_events": 1,
+  "gate": {
+    "found": false,
+    "edited": 0,
+    "reviewed": false
+  },
+  "work_base_commit": "53bcbca210d72c2c015b41bf7e3dc1a939442059",
+  "checks": [
+    {
+      "kind": "plugin_loaded",
+      "level": "required",
+      "spec": {
+        "plugin": "code-health"
+      },
+      "passed": true,
+      "detail": "path ~\\.cache\\claude-plugin-sandbox\\plugins\\seanreed1111-claude-plugins-for-python-devs\\abe5a42c10a6ca1353f34d930784f2b7fd8ef43c\\plugins\\code-health; errors []"
+    },
+    {
+      "kind": "mcp_server",
+      "level": "required",
+      "spec": {
+        "server": "codehealth",
+        "status": "connected"
+      },
+      "passed": true,
+      "detail": "servers: [{'name': 'plugin:code-health:codehealth', 'status': 'connected', 'source': 'plugin'}, {'name': 'claude.ai Claude Docs', 'status': 'connected', 'source': 'claudeai'}, {'name': 'claude.ai Google Drive', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Google Calendar', 'status': 'needs-auth', 'source': 'claudeai'}, {'name': 'claude.ai Gmail', 'status': 'connected', 'source': 'claudeai'}]"
+    },
+    {
+      "kind": "tool_called",
+      "level": "required",
+      "spec": {
+        "regex": "codehealth__list_hotspots",
+        "min": 2
+      },
+      "passed": true,
+      "detail": "tools called: ['mcp__plugin_code-health_codehealth__list_hotspots']"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "CH00[1-4]"
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"since\":\"12 months ago\",\"commits_analysed\":8,"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/worsening\\.py\",\"commits\":3,\"churn\":\\d+,\"health\":7,\"band\":\"yellow\",\"rank\":3,\"trend\":\"down\",\"health_at_start\":10"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/improving\\.py\",\"commits\":3,\"churn\":\\d+,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"up\",\"health_at_start\":7"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/steady\\.py\",\"commits\":3,\"churn\":\\d+,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"flat\",\"health_at_start\":10"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "no_text",
+      "level": "required",
+      "spec": {
+        "regex": "\"since\":\"12 months ago\"(?:(?!\"repo\":)[^\\n])*\"path\":\"src/sandbox_app/ancient\\.py\""
+      },
+      "passed": true,
+      "detail": "none found"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"since\":\"2 years ago\"(?:(?!\"repo\":)[^\\n])*\"path\":\"src/sandbox_app/ancient\\.py\""
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "text",
+      "level": "required",
+      "spec": {
+        "regex": "\"path\":\"src/sandbox_app/improving\\.py\",\"commits\":4,\"churn\":\\d+,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"new\",\"health_at_start\":null"
+      },
+      "passed": true,
+      "detail": "assistant\nclaude-sonnet-5-5\nmsg_011ChxDJQrqcfDUiuZ4yTiws\nmessage\nassistant\ntool_use\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nmcp__plugin_code-health_codehealth__list_hotspots\ndirect\nstandard\nglobal\nstandard\n8e8ccccc-3965-4214-ad60-85d79f67f4fd\nefe23e10-60dc-4ce7-b7ee-4b1ea384c1d2\n2026-12-12T17:18:20.508Z\nreq_011ChxDJQhupHcguw6SCrj3R\ntoolu_01DbJM2F76rj7kUJL4sPjsox\nList Hotspots\ncodehealth\nlist_hotspots\nrate_"
+    },
+    {
+      "kind": "text",
+      "level": "advisory",
+      "spec": {
+        "contains": [
+          "worsening",
+          "improving"
+        ],
+        "scope": "main"
+      },
+      "passed": true,
+      "detail": "its_analysed\":8,\"bulk_commits_skipped\":0,\"shallow_clone\":false,\"hotspots\":[{\"path\":\"src/sandbox_app/worsening.py\",\"commits\":3,\"churn\":81,\"health\":7,\"band\":\"yellow\",\"rank\":3,\"trend\":\"down\",\"health_at_start\":10},{\"path\":\"src/sandbox_app/improving.py\",\"commits\":3,\"churn\":120,\"health\":10,\"band\":\"green\",\"rank\":0,\"trend\":\"up\",\"health_at_start\":7},{\"path\":\"src/sandbox_app/steady.py\",\"commits\":3,\"churn\":3"
+    }
+  ],
+  "by": "agent"
+}
