@@ -103,6 +103,8 @@ jobs:
           persist-credentials: false
       - name: lint
         run: python3 scripts/sandbox.py lint --strict-targets
+      - name: runner unit tests
+        run: python3 -m unittest discover -s tests -v
 
   # Feeds each scenario's recorded hook inputs to the plugin's hook scripts at the plugin repo's
   # main. No model and no secrets. A failure names the scenario whose expectation broke.

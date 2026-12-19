@@ -43,7 +43,7 @@ depends on what Claude chooses to do next advisory.
 | `text` / `no_text` | `contains` (list), `regex`, `scope` (`any`/`main`/`subagent`) | all appear / none appear in the stream and transcript. The `system/init` event (the list of agents, skills and tools) is left out, so a name that is merely available doesn't count |
 | `agent_called` | `subagent_type` | Claude called that subagent |
 | `tool_called` | `regex`, `min` (default 1) | at least `min` tool calls match |
-| `gate_state` | `edited_min`, `edited_max`, `reviewed` | python-dev-toolkit's gate state for the session |
+| `gate_state` | `edited_min`, `edited_max`, `reviewed` | python-dev-toolkit's gate state for the session: the count of `edited/` markers, and `reviewed` when every edited file has a snapshot in `reviewed-files/` |
 | `git_status` | `changed`, `unchanged` (path lists) | the work copy's git status agrees |
 | `file_matches` | `file`, `regex`, `not_regex` | the file's final content agrees |
 | `exit_ok` | none | `claude -p` exited 0 |

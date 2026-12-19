@@ -11,7 +11,7 @@ Commands (run `python3 scripts/sandbox.py <command> --help` for options):
     run      live run: a real `claude -p` session with the plugin loaded by --plugin-dir
     open     build a work copy and print the interactive `claude` command for it
     report   summarise results/runs/
-    clean    delete old work copies and raw transcripts
+    clean    delete old run folders, their Claude Code session files, unused plugin checkouts
 
 Exit codes: 0 every required check passed; 1 a required check failed (a plugin finding);
 2 the harness broke (setup, sign-in, fetch). Never report a plugin bug on exit 2.
@@ -293,6 +293,7 @@ def fetch_checkout(repo: str, sha: str) -> Path:
     """Read-only checkout of repo at sha, cached under SANDBOX_HOME/plugins/."""
     final = sandbox_home() / "plugins" / repo.replace("/", "-") / sha
     if (final / ".git").is_dir():
+        os.utime(final)  # `clean` reads this as "last used"
         return final
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(dir=final.parent, prefix=f".{sha[:12]}-"))
@@ -688,15 +689,24 @@ def gate_dirs(base: Path, session: str) -> list[Path]:
     return [p for p in base.rglob(safe) if p.is_dir() and p.parent.name == "gate"]
 
 
+def marker_names(folder: Path) -> set[str]:
+    """Names of the marker files in `folder`, leaving out dotfiles; empty when it doesn't exist."""
+    if not folder.is_dir():
+        return set()
+    return {m.name for m in folder.iterdir() if not m.name.startswith(".")}
+
+
 def gate_summary(base: Path, session: str) -> dict[str, Any]:
+    """python-dev-toolkit's gate state for a session.
+
+    The gate keeps one marker per edited file in `edited/` and, once a review covers that file, a
+    snapshot under the same name in `reviewed-files/`. Reviewed means at least one file was edited
+    and every edited file has a snapshot.
+    """
     dirs = gate_dirs(base, session) if base.exists() else []
-    edited = sum(
-        1
-        for d in dirs
-        for m in (d / "edited").glob("*")
-        if (d / "edited").is_dir() and not m.name.startswith(".")
-    )
-    reviewed = any((d / "reviewed").is_file() for d in dirs)
+    edited_by_dir = [(marker_names(d / "edited"), marker_names(d / "reviewed-files")) for d in dirs]
+    edited = sum(len(names) for names, _ in edited_by_dir)
+    reviewed = edited > 0 and all(names <= snaps for names, snaps in edited_by_dir)
     return {"found": bool(dirs), "edited": edited, "reviewed": reviewed}
 
 
@@ -1327,18 +1337,225 @@ def cmd_report(args: argparse.Namespace) -> int:
     return EXIT_PASS
 
 
+# --------------------------------------------------------------------------- clean
+
+SESSION_ID_RE = re.compile(r"[0-9A-Za-z-]{8,64}")
+
+
+def claude_config_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def project_slug(path: Path) -> str:
+    """Claude Code's folder name under projects/ for a session started in `path`."""
+    return re.sub(r"[^A-Za-z0-9]", "-", str(path))
+
+
+def norm(path: Path | str) -> str:
+    return os.path.normcase(os.path.normpath(str(path)))
+
+
+def run_session_ids(run_dir: Path) -> set[str]:
+    """Session ids the runner recorded for this run (stream-json init, copied transcript)."""
+    ids = set()
+    for row in read_jsonl(run_dir / "raw" / "stream.jsonl"):
+        if row.get("type") == "system" and row.get("subtype") == "init":
+            ids.add(str(row.get("session_id") or ""))
+    for row in read_jsonl(run_dir / "raw" / "transcript.jsonl")[:50]:
+        ids.add(str(row.get("sessionId") or ""))
+    return {i for i in ids if SESSION_ID_RE.fullmatch(i)}
+
+
+def transcript_cwds(path: Path, limit: int = 200) -> set[str]:
+    cwds = set()
+    try:
+        with path.open(encoding="utf-8", errors="replace") as fh:
+            for n, line in enumerate(fh):
+                if n >= limit:
+                    break
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("cwd"), str):
+                    cwds.add(row["cwd"])
+    except OSError:
+        pass
+    return cwds
+
+
+def run_transcripts(run_dir: Path) -> list[Path]:
+    """Claude Code session files that belong to this sandbox run, and nothing else.
+
+    A file counts only if every `cwd` it records is the run's work copy (or inside it). A file
+    that records no cwd counts only if the runner recorded its session id for this run AND it
+    sits in the work copy's own projects/ folder.
+    """
+    work = run_dir / "work"
+    roots = {norm(work), norm(work.resolve())}
+    slugs = {project_slug(work), project_slug(work.resolve())}
+    projects = claude_config_dir() / "projects"
+    if not projects.is_dir():
+        return []
+    ids = run_session_ids(run_dir)
+    candidates: set[Path] = set()
+    for sid in ids:
+        candidates.update(projects.glob(f"*/{sid}.jsonl"))
+    for slug in slugs:
+        if (projects / slug).is_dir():
+            candidates.update((projects / slug).glob("*.jsonl"))
+
+    def inside(cwd: str) -> bool:
+        c = norm(cwd)
+        return any(c == r or c.startswith(r + os.sep) for r in roots)
+
+    found = []
+    for path in candidates:
+        cwds = transcript_cwds(path)
+        if cwds:
+            if all(inside(c) for c in cwds):
+                found.append(path)
+        elif path.stem in ids and path.parent.name in slugs:
+            found.append(path)
+    return sorted(found)
+
+
+def tree_size(path: Path) -> int:
+    if path.is_file():
+        return path.stat().st_size
+    total = 0
+    for dirpath, _dirs, files in os.walk(path):
+        for name in files:
+            try:
+                total += (Path(dirpath) / name).lstat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def remove_path(path: Path, allowed_root: Path) -> bool:
+    """Delete a file or folder, but only inside allowed_root. True if it's gone."""
+    if not path.resolve().is_relative_to(allowed_root.resolve()):
+        raise HarnessError(f"refusing to delete {path}: not under {allowed_root}")
+
+    def make_writable(func: Any, target: str, _exc: BaseException) -> None:
+        os.chmod(target, 0o700)  # git's read-only object files on Windows
+        func(target)
+
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, onexc=make_writable)
+    else:
+        path.unlink(missing_ok=True)
+    return not path.exists()
+
+
+def recorded_shas(run_ids: set[str], run_dirs: list[Path]) -> set[str]:
+    """Plugin commits used by these runs, from their result files."""
+    shas = set()
+    files = [RESULTS_DIR / f"{rid}.json" for rid in run_ids] + [d / "result.json" for d in run_dirs]
+    for f in files:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        shas.update(
+            str(p.get("sha") or "") for p in data.get("plugins") or [] if isinstance(p, dict)
+        )
+    return {s for s in shas if s}
+
+
+def current_target_shas() -> tuple[set[str], set[str]]:
+    """(commits targets.toml points at now, repos whose ref couldn't be resolved)."""
+    shas, unresolved = set(), set()
+    for spec in load_targets().get("plugins", {}).values():
+        repo = spec["repo"]
+        try:
+            shas.add(spec.get("sha") or resolve_sha(repo, spec.get("ref", "main")))
+        except HarnessError:
+            unresolved.add(repo.replace("/", "-"))
+    return shas, unresolved
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
-    base = sandbox_home() / "work"
+    home = sandbox_home()
+    config = claude_config_dir()
     cutoff = time.time() - args.older_than * 86400
-    removed = 0
-    for run_dir in base.glob("*") if base.is_dir() else []:
-        if run_dir.stat().st_mtime < cutoff:
-            shutil.rmtree(run_dir, ignore_errors=True)
-            removed += 1
-    print(
-        f"removed {removed} run folder(s) older than {args.older_than} day(s) from {redact(str(base))}"
+    plan: list[tuple[str, Path, Path]] = []  # (what, path, allowed root)
+    notes: list[str] = []
+
+    # 1. Run folders: work copy, raw output, transcript copy, hook state, plugin data.
+    base = home / "work"
+    runs = sorted(d for d in base.iterdir() if d.is_dir()) if base.is_dir() else []
+    old_runs = [d for d in runs if d.stat().st_mtime < cutoff]
+    kept_runs = [d for d in runs if d not in old_runs]
+    for run_dir in old_runs:
+        plan.append(("run folder", run_dir, base))
+        # 2. Claude Code's own session files for that run, tied by session id and work path.
+        for transcript in run_transcripts(run_dir):
+            plan.append(("session file", transcript, config / "projects"))
+            companion = transcript.with_suffix("")  # subagent transcripts live in <session id>/
+            if companion.is_dir():
+                plan.append(("session folder", companion, config / "projects"))
+    slug_dirs = {
+        config / "projects" / project_slug(p)
+        for d in old_runs
+        for p in (d / "work", (d / "work").resolve())
+    }
+
+    # 3. Plugin checkouts no kept run and no current target uses, unused for --older-than days.
+    plugins_base = home / "plugins"
+    keep = recorded_shas({d.name for d in kept_runs}, kept_runs)
+    keep_prefixes = {d.name.rsplit("-", 2)[-2] for d in kept_runs if d.name.count("-") >= 3}
+    target_shas, unresolved = current_target_shas()
+    keep |= target_shas
+    for repo in sorted(unresolved):
+        notes.append(f"kept every checkout of {repo}: couldn't resolve its targets.toml ref")
+    repo_dirs = (
+        sorted(d for d in plugins_base.iterdir() if d.is_dir()) if plugins_base.is_dir() else []
     )
-    return EXIT_PASS
+    for repo_dir in repo_dirs:
+        if repo_dir.name in unresolved:
+            continue
+        for checkout in sorted(d for d in repo_dir.iterdir() if d.is_dir()):
+            sha = checkout.name
+            used = sha in keep or any(sha.startswith(p) for p in keep_prefixes)
+            if not used and checkout.stat().st_mtime < cutoff:
+                plan.append(("plugin checkout", checkout, plugins_base))
+
+    verb = "would remove" if args.dry_run else "removed"
+    totals: dict[str, list[int]] = {}
+    failed = []
+    for what, path, root in plan:
+        size = tree_size(path) if path.exists() else 0
+        if args.dry_run:
+            print(f"{verb} {what}: {redact(str(path))} ({size // 1024} KiB)")
+            gone = True
+        else:
+            gone = remove_path(path, root) if path.exists() else True
+        if gone:
+            count_size = totals.setdefault(what, [0, 0])
+            count_size[0] += 1
+            count_size[1] += size
+        else:
+            failed.append(path)
+    if not args.dry_run:
+        for slug_dir in slug_dirs:  # the work copy's own projects/ folder, once it's empty
+            if slug_dir.is_dir() and not any(slug_dir.iterdir()):
+                slug_dir.rmdir()
+        for repo_dir in repo_dirs:
+            if repo_dir.is_dir() and not any(repo_dir.iterdir()):
+                repo_dir.rmdir()
+    summary = (
+        ", ".join(f"{n} {what}{'s' if n != 1 else ''}" for what, (n, _b) in totals.items())
+        or "nothing"
+    )
+    freed = sum(b for _n, b in totals.values()) // (1024 * 1024)
+    print(f"{verb} {summary} older than {args.older_than} day(s); {freed} MiB")
+    for note in notes:
+        print(f"note  {note}")
+    for path in failed:
+        print(f"FIX   couldn't remove {redact(str(path))}")
+    return EXIT_HARNESS if failed else EXIT_PASS
 
 
 def cmd_doctor(args: argparse.Namespace) -> int:
@@ -1440,8 +1657,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--plugin")
     p.set_defaults(func=cmd_report)
 
-    p = sub.add_parser("clean", help="delete old work copies and raw transcripts")
+    p = sub.add_parser(
+        "clean",
+        help="delete old run folders, their Claude Code session files, and unused plugin checkouts",
+    )
     p.add_argument("--older-than", type=int, default=7, help="days (default 7)")
+    p.add_argument("--dry-run", action="store_true", help="list what would go; delete nothing")
     p.set_defaults(func=cmd_clean)
 
     args = parser.parse_args(argv)

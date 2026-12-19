@@ -115,7 +115,9 @@ claude-plugin-sandbox/
 │   └── combined/X01-both-plugins/, M01-marketplace-install/
 ├── scripts/
 │   ├── sandbox.py               # the one entry point (section 9), stdlib only, Python 3.12+
+│   ├── sandbox.ps1              # Windows wrapper (picks a real Python; see CLAUDE.md)
 │   └── git-secrets-setup.sh     # from ci-checks template
+├── tests/test_clean.py         # unit tests for the runner's clean command (stdlib unittest)
 ├── results/
 │   ├── README.md                # result file format
 │   └── runs/                    # one JSON per run, append-only
@@ -361,7 +363,7 @@ expect_stderr = ["python-dev-toolkit checks failed", "ruff check", "F401"]
 | `text` / `no_text` | stream-json + transcript | every `contains` string (or `regex`) appears / none appears; optional `scope = "main" \| "subagent" \| "any"` |
 | `agent_called` | stream-json | an Agent tool use with `subagent_type` equal to the value |
 | `tool_called` | stream-json | at least `min` (default 1) tool uses whose name matches `regex` (MCP tools) |
-| `gate_state` | `RUN/plugins-root/**/gate/<session_id>/` | `edited` marker count between `edited_min`/`edited_max`; `reviewed` file present or absent |
+| `gate_state` | `RUN/plugins-root/**/gate/<session_id>/` | `edited` marker count between `edited_min`/`edited_max`; `reviewed` true when every `edited/` marker has a snapshot of the same name in `reviewed-files/` |
 | `git_status` | work copy | listed paths are (or aren't) changed vs HEAD |
 | `file_matches` | work copy | file content matches `regex` / doesn't match `not_regex` |
 | `exit_ok` | claude exit code | the `claude -p` process exited 0 |
@@ -379,8 +381,8 @@ python-dev-toolkit (`scenarios/python-dev-toolkit/`):
 | S04 ty error | `def count(items: list[str]) -> int: return ",".join(items)` | `text` "ty check" + "invalid-return-type" |
 | S05 failing test | `files/` adds `tests/test_tax.py`; prompt writes `src/sandbox_app/tax.py` with the rate applied twice | `text` "pytest" + "test_tax" |
 | S06 unicode names | Write `src/sandbox_app/café.py` and `src/sandbox_app/two words.py` | Stop probe ≥2 with one `stop_hook_active` true; `text` "café.py" + "two words.py" |
-| S07 edit then Stop | clean module + its test | Stop probe ≥2, one with `stop_hook_active` true; `agent_called` `python-dev-toolkit:ai-code-validator`; `gate_state` reviewed present |
-| S08 off by env | same edit as S02, `env = { PYTHON_DEV_TOOLKIT_HOOKS = "off" }` | `no_text` "checks failed"; Stop probe exactly 1; `gate_state` no reviewed file |
+| S07 edit then Stop | clean module + its test | Stop probe ≥2, one with `stop_hook_active` true; `agent_called` `python-dev-toolkit:ai-code-validator`; `gate_state` reviewed |
+| S08 off by env | same edit as S02, `env = { PYTHON_DEV_TOOLKIT_HOOKS = "off" }` | `no_text` "checks failed"; Stop probe exactly 1; `gate_state` not reviewed |
 | S09 off by settings | same edit as S02; `files/.claude/settings.local.json` = `{"env": {"PYTHON_DEV_TOOLKIT_HOOKS": "off"}}` | as S08 |
 | S10 non-Python edit | Write `notes.md` | PostToolUse probe 1; `no_text` "checks failed"; Stop probe exactly 1 |
 | S11 parallel writes | ask for four Writes in one message (`a.py`..`d.py`) | `gate_state` edited 4; `text` lists all four names; parallelism itself advisory |
@@ -433,7 +435,7 @@ One file, Python 3.12+ standard library only (`tomllib`, `subprocess`, `json`, `
 | `run IDS [--plugin-ref …] [--repeat N] [--keep]` | live layer | yes |
 | `open ID [--plugin-ref …]` | builds a work copy and prints the exact interactive `claude` command, for Sean to watch a run | yes, to use it |
 | `report [--since DATE] [--plugin NAME]` | table of results from `results/runs/` | no |
-| `clean [--older-than DAYS]` | deletes old work copies and raw transcripts (default 7 days) | no |
+| `clean [--older-than DAYS] [--dry-run]` | deletes run folders older than DAYS (default 7), the Claude Code session files of those runs, and plugin checkouts no kept run or current target uses and unused for DAYS; `--dry-run` lists them | no |
 
 The live invocation, exactly (the runner builds it; agents never hand-type it):
 
@@ -466,6 +468,11 @@ Exit codes are the contract between agents: **0** every required check passed; *
 - **What's in it:** run id; scenario id and title; plugin names, repos, refs and resolved SHAs; sandbox commit; Claude Code version; the model asked for (`model_requested`) and the model from `system/init`; start and end time; claude exit code; turns; each check with level, pass/fail and a matched excerpt of at most 400 characters; overall `pass | fail | harness_error`; who ran it (`agent` or `sean`, from `--by`).
 - **Redaction before writing:** home folder replaced with `~`; no environment values; no raw transcript; excerpts cut to the matched part.
 - **Raw transcripts** stay in `$RUN/raw/` on the machine that ran them, deleted by `clean`.
+- **What `clean` removes, and how it stays safe:**
+  - Run folders under `$SANDBOX_HOME/work/` older than `--older-than` days: work copy, raw output, transcript copy, hook state and plugin data.
+  - Claude Code's own session file for each of those runs, in `projects/` under `CLAUDE_CONFIG_DIR` (default `~/.claude`), with its subagent folder. A file goes only if every `cwd` it records is that run's work copy; a file that records no cwd goes only if the runner recorded its session id and it sits in the work copy's own `projects/` folder. Sessions from any other folder are never touched.
+  - Plugin checkouts under `$SANDBOX_HOME/plugins/` that no kept run used (by run-id prefix or result file), that aren't the commit `targets.toml` points at now, and that no run has used for `--older-than` days (a run touches its checkout). If a target's ref can't be resolved (offline), every checkout of that repo stays.
+  - Every delete is checked to be inside its own root first. `--dry-run` lists each path and size and deletes nothing. Unit tests: `tests/test_clean.py`, run in CI.
 - **How results reach main (default):** a results-only commit, pushed straight to main after `git pull --rebase` (retry on rejection). Because each run adds one new file and touches nothing else, rebases never conflict. Every other change to main goes through a PR. See [decision 3](#14-decisions-sean-2026-12-12).
 - **Harness errors stay out of `results/`.** A run whose outcome is `harness_error` writes its record to `$RUN/result.json` only, because it says nothing about the plugin.
 - **Turning a live finding into a replay test:** add a `replay/*.toml` step that reproduces the hook input, by hand, on a test branch.
@@ -524,8 +531,22 @@ Full design: docs/intent.md.
   says `--model`.
 - A plugin branch or commit: add `--plugin-ref <branch>` or `--plugin-sha <sha>`. No sandbox branch needed.
 - A local plugin checkout with uncommitted changes: `--plugin-repo-dir <path>` (results say `dirty`).
+- Tidy up with `python3 scripts/sandbox.py clean` (old run folders, their Claude Code session files,
+  unused plugin checkouts); add `--dry-run` first to see the list. It never touches other projects.
 - Exit 0 pass, 1 a required check failed (a plugin finding), 2 the harness broke (fix the setup;
   don't report a plugin bug).
+
+## On Sean's Windows computer (including Remote Control sessions)
+- Run the runner only through `scripts\sandbox.ps1` in PowerShell (same arguments: `scripts\sandbox.ps1
+  run S02 --by agent`). Plain `python3 scripts/sandbox.py` fails here, and the runner refuses it
+  with exit 2: `python3` is the Microsoft Store stub, and uv's own downloaded Python is blocked by
+  Smart App Control. The wrapper uses Sean's installed Python 3.14. Details: skill
+  `run-live-tests-on-seans-windows` (`.claude/skills/run-live-tests-on-seans-windows/SKILL.md`);
+  load it before any run.
+- A popup saying "cannot verify python.exe" means Smart App Control blocked something. Stop your
+  runs, read the CodeIntegrity event log (command in the skill), and tell Sean which file it was.
+  Never disable or work around Smart App Control, or install another Python to dodge it.
+- Exit 2 or 0 probe events is the harness, not the plugin. Don't report it as a plugin bug.
 
 ## Hard rules
 - Never judge plugin hooks from your own session. A Claude Duet thread or a cloud session doesn't load
