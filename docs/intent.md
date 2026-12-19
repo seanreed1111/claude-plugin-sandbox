@@ -363,7 +363,7 @@ expect_stderr = ["python-dev-toolkit checks failed", "ruff check", "F401"]
 | `text` / `no_text` | stream-json + transcript | every `contains` string (or `regex`) appears / none appears; optional `scope = "main" \| "subagent" \| "any"` |
 | `agent_called` | stream-json | an Agent tool use with `subagent_type` equal to the value |
 | `tool_called` | stream-json | at least `min` (default 1) tool uses whose name matches `regex` (MCP tools) |
-| `gate_state` | `RUN/plugins-root/**/gate/<session_id>/` | `edited` marker count between `edited_min`/`edited_max`; `reviewed` file present or absent |
+| `gate_state` | `RUN/plugins-root/**/gate/<session_id>/` | `edited` marker count between `edited_min`/`edited_max`; `reviewed` true when every `edited/` marker has a snapshot of the same name in `reviewed-files/` |
 | `git_status` | work copy | listed paths are (or aren't) changed vs HEAD |
 | `file_matches` | work copy | file content matches `regex` / doesn't match `not_regex` |
 | `exit_ok` | claude exit code | the `claude -p` process exited 0 |
@@ -381,8 +381,8 @@ python-dev-toolkit (`scenarios/python-dev-toolkit/`):
 | S04 ty error | `def count(items: list[str]) -> int: return ",".join(items)` | `text` "ty check" + "invalid-return-type" |
 | S05 failing test | `files/` adds `tests/test_tax.py`; prompt writes `src/sandbox_app/tax.py` with the rate applied twice | `text` "pytest" + "test_tax" |
 | S06 unicode names | Write `src/sandbox_app/café.py` and `src/sandbox_app/two words.py` | Stop probe ≥2 with one `stop_hook_active` true; `text` "café.py" + "two words.py" |
-| S07 edit then Stop | clean module + its test | Stop probe ≥2, one with `stop_hook_active` true; `agent_called` `python-dev-toolkit:ai-code-validator`; `gate_state` reviewed present |
-| S08 off by env | same edit as S02, `env = { PYTHON_DEV_TOOLKIT_HOOKS = "off" }` | `no_text` "checks failed"; Stop probe exactly 1; `gate_state` no reviewed file |
+| S07 edit then Stop | clean module + its test | Stop probe ≥2, one with `stop_hook_active` true; `agent_called` `python-dev-toolkit:ai-code-validator`; `gate_state` reviewed |
+| S08 off by env | same edit as S02, `env = { PYTHON_DEV_TOOLKIT_HOOKS = "off" }` | `no_text` "checks failed"; Stop probe exactly 1; `gate_state` not reviewed |
 | S09 off by settings | same edit as S02; `files/.claude/settings.local.json` = `{"env": {"PYTHON_DEV_TOOLKIT_HOOKS": "off"}}` | as S08 |
 | S10 non-Python edit | Write `notes.md` | PostToolUse probe 1; `no_text` "checks failed"; Stop probe exactly 1 |
 | S11 parallel writes | ask for four Writes in one message (`a.py`..`d.py`) | `gate_state` edited 4; `text` lists all four names; parallelism itself advisory |
