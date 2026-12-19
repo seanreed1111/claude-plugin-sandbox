@@ -72,3 +72,28 @@ reviewed = false
 Other steps: `command = ["git", "commit", "-qm", "x"]` runs in the work copy; `args` + `payload`
 calls the script with any input (`{abs:<path>}`, `{session}` and `{cwd}` are filled in). Other
 expectations: `expect_no_stderr`, `expect_stdout` (also searched inside JSON), `expect_stdout_empty`.
+
+### MCP tool calls
+
+A plugin with an MCP server and no hooks (code-health) is replayed by calling its tools directly.
+The runner starts the server from the plugin's `.mcp.json`, the way Claude Code does, and sends
+each `mcp` step's call. The result is written the way it reads in the live stream (compact JSON
+from `structuredContent`, `7` not `7.0`), so the scenario's own checks fit it unchanged:
+
+```toml
+scenario_checks = true                # after the calls, run the scenario's own checks (see below)
+
+[[step]]
+mcp = { tool = "code_health_review", arguments = { detail = true, paths = ["src/sandbox_app/*.py"] } }
+
+[[step]]
+mcp = { tool = "delta_review", arguments = { base = "no-such-branch" } }
+expect_tool_error = true              # the call must come back as a tool error (default: it mustn't)
+```
+
+`scenario_checks = true` runs the scenario's `required` checks of kinds `text`, `no_text`,
+`file_matches` and `git_status`, except those with `scope = "main"`, against the tool results
+and the work copy. Checks on what loaded, what Claude called and what it said need a live run
+and are skipped. An `mcp` step also takes `expect_stdout`, `expect_stdout_empty` and
+`expect_stdout_json` on the result; `server = "<name>"` picks a server when `.mcp.json` has more
+than one.

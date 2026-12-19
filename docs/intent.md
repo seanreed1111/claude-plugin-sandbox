@@ -52,7 +52,7 @@ The plan agreed in the channel assumed a fresh **cloud** session on a repo whose
 
 **Two layers, so cloud agents still have useful work (default):**
 
-- **Replay (no model, runs anywhere, in CI):** feeds hook payloads to the plugin's hook scripts against a built copy of the baseline and checks exit code and output. Deterministic, free, seconds.
+- **Replay (no model, runs anywhere, in CI):** feeds hook payloads to the plugin's hook scripts, or tool calls to its MCP server, against a built copy of the baseline and checks exit code and output. Deterministic, free, seconds.
 - **Live (real Claude Code):** `claude -p` with `--plugin-dir`. Needs a signed-in `claude` and uses Sean's plan. Payloads captured in live runs can be saved as new replay fixtures, so live findings become free regression tests.
 
 ## 3. How a run works
@@ -345,6 +345,8 @@ level = "advisory"                        # Claude removed the import
 ```
 
 Its replay twin, `replay/edit.toml`, runs the plugin's hook script directly. A step is `edit = "<file>"` (write that `[[write]]` file, then call `gate.py edit` with a PostToolUse Write payload), `stop = true` with optional `stop_hook_active = true` (call `gate.py stop`), `command = [...]` (run a command in the work copy, such as `git commit`), or the generic `args` + `payload` with `{abs:<path>}`, `{session}` and `{cwd}` placeholders. Expectations: `expect_exit`, `expect_stderr`, `expect_no_stderr`, `expect_stdout` (also searched inside JSON output), `expect_stdout_empty`, `expect_stdout_json`, and after the last step an `[expect_gate]` table with `edited` (or `edited_min`/`edited_max`) and `reviewed`.
+
+A plugin with an MCP server and no hooks (code-health) gets `replay/tools.toml` instead: each step is `mcp = { tool = "...", arguments = { ... } }`, sent to the server the runner starts from the plugin's `.mcp.json`, with `expect_tool_error` when the call must fail. The result is written as it reads in the live stream (compact JSON from `structuredContent`), and `scenario_checks = true` runs the scenario's own required `text`, `no_text`, `file_matches` and `git_status` checks (not `scope = "main"`) against it, so one set of checks serves both layers. C03 to C15 have such twins; C13 and C14 replay the calls their skill starts with, and the skill itself stays live-only.
 
 ```toml
 [[step]]

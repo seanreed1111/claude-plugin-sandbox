@@ -24,12 +24,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import re
 import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from dataclasses import dataclass, field
@@ -60,8 +62,10 @@ SCENARIO_KEYS = {
     "write",
     "check",
 }
-REPLAY_KEYS = {"plugin", "script", "env", "step", "expect_gate"}
+REPLAY_KEYS = {"plugin", "script", "server", "env", "step", "expect_gate", "scenario_checks"}
 STEP_KEYS = {
+    "mcp",
+    "expect_tool_error",
     "edit",
     "stop",
     "stop_hook_active",
@@ -91,6 +95,9 @@ CHECK_FIELDS: dict[str, set[str]] = {
     "file_matches": {"file", "regex", "not_regex"},
     "exit_ok": set(),
 }
+# Kinds that `scenario_checks = true` in a replay file runs against the replayed MCP tool results and
+# the work copy. The others need a live session (what loaded, what Claude called, its own words).
+REPLAYABLE_KINDS = {"text", "no_text", "file_matches", "git_status"}
 DEFAULT_PROMPT = (
     "{writes}\n\nMake no other change before those writes. After that, handle any hook "
     "feedback the way you normally would, then finish."
@@ -550,9 +557,14 @@ def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[s
                 problems.append(f"{rwhere}: unknown key {key!r}")
             if not rd.get("step"):
                 problems.append(f"{rwhere}: needs at least one [[step]]")
+            if not isinstance(rd.get("scenario_checks", False), bool):
+                problems.append(f"{rwhere}: scenario_checks must be true or false")
+            if rd.get("scenario_checks") and not any(is_replayable(c) for c in sc.checks):
+                problems.append(f"{rwhere}: scenario_checks is on but no check can be replayed")
             for j, step in enumerate(rd.get("step", []), 1):
                 for key in set(step) - STEP_KEYS:
                     problems.append(f"{rwhere}: step {j} unknown key {key!r}")
+                problems += lint_mcp_step(f"{rwhere}: step {j}", step)
                 names = step.get("write", [])
                 names = [names] if isinstance(names, str) else names
                 if "edit" in step:
@@ -560,6 +572,36 @@ def lint_scenarios(scenarios: list[Scenario], targets: dict[str, Any]) -> list[s
                 for name in names:
                     if name != "*" and name not in write_files:
                         problems.append(f"{rwhere}: step {j} writes {name!r}, not a [[write]]")
+    return problems
+
+
+MCP_STEP_KEYS = {
+    "mcp",
+    "expect_tool_error",
+    "expect_stdout",
+    "expect_stdout_empty",
+    "expect_stdout_json",
+}
+
+
+def lint_mcp_step(where: str, step: dict[str, Any]) -> list[str]:
+    """An `mcp` step calls one tool; it takes only the expectations that read the tool's result."""
+    if "mcp" not in step:
+        if "expect_tool_error" in step:
+            return [f"{where}: expect_tool_error needs an mcp call"]
+        return []
+    problems = []
+    for key in set(step) & STEP_KEYS - MCP_STEP_KEYS:
+        problems.append(f"{where}: an mcp step doesn't take {key!r}")
+    call = step["mcp"]
+    if not isinstance(call, dict) or not isinstance(call.get("tool"), str) or not call["tool"]:
+        return [*problems, f'{where}: mcp needs a tool name, as mcp = {{ tool = "..." }}']
+    for key in set(call) - {"tool", "arguments"}:
+        problems.append(f"{where}: mcp doesn't take {key!r}")
+    if not isinstance(call.get("arguments", {}), dict):
+        problems.append(f"{where}: mcp arguments must be a table")
+    if not isinstance(step.get("expect_tool_error", False), bool):
+        problems.append(f"{where}: expect_tool_error must be true or false")
     return problems
 
 
@@ -684,6 +726,196 @@ def substitute(value: Any, work: Path, session: str) -> Any:
     return value
 
 
+def js_json(value: Any) -> str:
+    """JSON as JavaScript's JSON.stringify writes it: compact, and whole floats without `.0`.
+
+    Claude Code puts an MCP tool's structuredContent into the stream this way, so a replayed result
+    reads exactly like the live one (`"score":7`, not `"score": 7.0`) and one check fits both.
+    """
+
+    def norm(v: Any) -> Any:
+        if isinstance(v, float) and v.is_integer():
+            return int(v)
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [norm(x) for x in v]
+        return v
+
+    return json.dumps(norm(value), separators=(",", ":"), ensure_ascii=False)
+
+
+def mcp_server_command(plugin: Plugin, name: str | None) -> tuple[list[str], dict[str, str]]:
+    """argv and extra env for a server in the plugin's .mcp.json (the only one when unnamed)."""
+    path = plugin.root / ".mcp.json"
+    try:
+        servers = json.loads(path.read_text(encoding="utf-8")).get("mcpServers", {})
+    except (OSError, ValueError) as exc:
+        raise HarnessError(f"{plugin.name}: can't read .mcp.json: {exc}") from exc
+    if name is None and len(servers) == 1:
+        name = next(iter(servers))
+    spec = servers.get(name or "")
+    if not isinstance(spec, dict) or "command" not in spec:
+        raise HarnessError(f"{plugin.name}: no MCP server {name!r} in .mcp.json ({list(servers)})")
+
+    def fill(text: Any) -> str:
+        return str(text).replace("${CLAUDE_PLUGIN_ROOT}", str(plugin.root))
+
+    argv = [fill(spec["command"]), *(fill(a) for a in spec.get("args", []))]
+    found = shutil.which(argv[0])
+    if not found:
+        raise HarnessError(f"{argv[0]} not found on PATH (needed by MCP server {name})")
+    return [found, *argv[1:]], {k: fill(v) for k, v in spec.get("env", {}).items()}
+
+
+class McpClient:
+    """A plugin's stdio MCP server, started the way Claude Code starts it, for replay steps."""
+
+    def __init__(self, argv: list[str], cwd: Path, env: dict[str, str]) -> None:
+        try:
+            self.proc = subprocess.Popen(
+                argv,
+                cwd=cwd,
+                env=env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+        except OSError as exc:
+            raise HarnessError(f"can't start MCP server {argv[0]}: {exc}") from exc
+        self.lines: queue.Queue[str | None] = queue.Queue()
+        self.stderr: list[str] = []
+        self.next_id = 0
+        self.readers = [
+            threading.Thread(target=self._pump, args=(self.proc.stdout, self.lines), daemon=True),
+            threading.Thread(target=self._drain, daemon=True),
+        ]
+        for reader in self.readers:
+            reader.start()
+        # A cold `uv run` syncs the server's environment before it answers, so allow for that.
+        self.request(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "claude-plugin-sandbox-replay", "version": "1"},
+            },
+            timeout=600,
+        )
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    @staticmethod
+    def _pump(stream: Any, lines: Any) -> None:
+        for line in stream:
+            lines.put(line)
+        lines.put(None)
+
+    def _drain(self) -> None:
+        assert self.proc.stderr is not None
+        for line in self.proc.stderr:
+            self.stderr.append(line)
+
+    def send(self, message: dict[str, Any]) -> None:
+        assert self.proc.stdin is not None
+        try:
+            self.proc.stdin.write(json.dumps(message) + "\n")
+            self.proc.stdin.flush()
+        except OSError as exc:
+            raise HarnessError(
+                f"MCP server closed its input: {''.join(self.stderr)[-500:]}"
+            ) from exc
+
+    def request(self, method: str, params: dict[str, Any], timeout: float = 300) -> dict[str, Any]:
+        self.next_id += 1
+        self.send({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params})
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty as exc:
+                raise HarnessError(f"MCP {method} got no answer in {timeout}s") from exc
+            if line is None:
+                tail = "".join(self.stderr)[-500:]
+                raise HarnessError(f"MCP server exited during {method}: {tail}")
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue  # not a protocol line
+            if isinstance(data, dict) and data.get("id") == self.next_id:
+                return data
+
+    def call_tool(self, tool: str, arguments: dict[str, Any]) -> tuple[str, bool]:
+        """(result as it reads in Claude Code's stream, whether it was an error)."""
+        answer = self.request("tools/call", {"name": tool, "arguments": arguments})
+        if "error" in answer:
+            return js_json(answer["error"]), True
+        result = answer.get("result") or {}
+        texts = [
+            str(c.get("text", ""))
+            for c in result.get("content") or []
+            if isinstance(c, dict) and c.get("type") == "text"
+        ]
+        structured = result.get("structuredContent")
+        body = js_json(structured) if structured is not None else "\n".join(texts)
+        return body, bool(result.get("isError"))
+
+    def close(self) -> None:
+        if self.proc.stdin:
+            self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait(timeout=30)
+        for reader in self.readers:
+            reader.join(timeout=10)
+        for stream in (self.proc.stdout, self.proc.stderr):
+            if stream:
+                stream.close()
+
+
+def replay_scenario_checks(
+    sc: Scenario, results: list[str], work: Path
+) -> list[tuple[int, dict[str, Any], str]]:
+    """The scenario's required checks that replay can judge, run against the tool results (one
+    per line, as they read in the live stream) and the work copy. Returns the failures."""
+    events = [
+        {"type": "user", "message": {"content": [{"type": "tool_result", "content": body}]}}
+        for body in results
+    ]
+    evidence = LiveEvidence(
+        init={},
+        events=events,
+        transcript=[],
+        probe=[],
+        gate={},
+        work=work,
+        exit_code=0,
+        plugins=[],
+        plugins_root=work,
+    )
+    fails = []
+    for i, chk in enumerate(sc.checks, 1):
+        if not is_replayable(chk):
+            continue
+        ok, detail = evaluate(chk, evidence)
+        if not ok:
+            fails.append((i, chk, detail))
+    return fails
+
+
+def is_replayable(chk: dict[str, Any]) -> bool:
+    """Required, a kind replay can judge, and not about Claude's own words (scope main)."""
+    return (
+        chk.get("level") == "required"
+        and chk.get("kind") in REPLAYABLE_KINDS
+        and chk.get("scope", "any") != "main"
+    )
+
+
 def gate_dirs(base: Path, session: str) -> list[Path]:
     safe = "".join(c for c in session if c.isalnum() or c in "-_") or "unknown"
     return [p for p in base.rglob(safe) if p.is_dir() and p.parent.name == "gate"]
@@ -728,6 +960,8 @@ def replay_scenario(sc: Scenario, args: argparse.Namespace) -> tuple[str, list[s
         run_dir = Path(tempfile.mkdtemp(prefix=f"replay-{sc.id}-"))
         work, data = run_dir / "work", run_dir / "plugin-data"
         session = f"replay-{sc.id}-{secrets.token_hex(3)}"
+        client: McpClient | None = None
+        results: list[str] = []  # MCP tool results, as they read in the live stream
         try:
             try:
                 build_work_copy(sc, work)
@@ -757,6 +991,26 @@ def replay_scenario(sc: Scenario, args: argparse.Namespace) -> tuple[str, list[s
                     )
                 if "command" in step:
                     run_cmd(list(step["command"]), cwd=work, env={**env, **GIT_ENV})
+                    continue
+                if "mcp" in step:
+                    call = step["mcp"]
+                    arguments = substitute(dict(call.get("arguments", {})), work, session)
+                    try:
+                        if client is None:
+                            prewarm(plugin)
+                            argv, extra = mcp_server_command(plugin, rd.get("server"))
+                            client = McpClient(argv, work, {**env, **extra})
+                        body, is_error = client.call_tool(str(call["tool"]), arguments)
+                    except HarnessError as exc:
+                        return "harness_error", [f"{label} step {j}: {exc}"]
+                    results.append(body)
+                    fails = check_step(step, subprocess.CompletedProcess([], 0, body, ""))
+                    if is_error != bool(step.get("expect_tool_error", False)):
+                        word = "an error" if is_error else "no error"
+                        fails.insert(0, f"{call['tool']} returned {word}: {excerpt(body)!r}")
+                    if fails:
+                        status = "fail"
+                        messages += [f"{label} step {j}: {msg}" for msg in fails]
                     continue
                 if "edit" in step:
                     hook_args = ["edit"]
@@ -795,7 +1049,13 @@ def replay_scenario(sc: Scenario, args: argparse.Namespace) -> tuple[str, list[s
                 for msg in check_gate(expect, summary):
                     status = "fail"
                     messages.append(f"{label} gate: {msg}")
+            if rd.get("scenario_checks"):
+                for i, chk, detail in replay_scenario_checks(sc, results, work):
+                    status = "fail"
+                    messages.append(f"{label} check {i} ({chk['kind']}): {detail}")
         finally:
+            if client is not None:
+                client.close()
             if not getattr(args, "keep", False):
                 shutil.rmtree(run_dir, ignore_errors=True)
             else:
