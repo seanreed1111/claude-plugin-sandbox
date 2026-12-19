@@ -1,0 +1,16 @@
+# The tool calls the live run asks Claude to make, sent straight to the plugin's codehealth MCP
+# server (no model). After the calls, the scenario's required checks on the tool results and on the
+# work copy run against them; checks on what loaded, what Claude called and what it said stay live-only.
+scenario_checks = true
+# Calls 1 and 2 are meant to fail with a coded error (CH002, CH004); call 3 is not.
+
+[[step]]
+mcp = { tool = "delta_review", arguments = { base = "no-such-branch" } }
+expect_tool_error = true
+
+[[step]]
+mcp = { tool = "list_hotspots", arguments = { since = "not a real date" } }
+expect_tool_error = true
+
+[[step]]
+mcp = { tool = "code_health_review", arguments = { paths = ["nope/missing.py"] } }

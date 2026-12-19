@@ -1,0 +1,9 @@
+# The tool calls the live run asks Claude to make, sent straight to the plugin's codehealth MCP
+# server (no model). After the calls, the scenario's required checks on the tool results and on the
+# work copy run against them; checks on what loaded, what Claude called and what it said stay live-only.
+# Here a skill picks the calls in the live run. This replays the calls it starts with, so the
+# numbers the skill works from are checked for free; the skill's own steps and wording stay live-only.
+scenario_checks = true
+
+[[step]]
+mcp = { tool = "delta_review", arguments = {} }

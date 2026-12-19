@@ -1,0 +1,13 @@
+# The tool calls the live run asks Claude to make, sent straight to the plugin's codehealth MCP
+# server (no model). After the calls, the scenario's required checks on the tool results and on the
+# work copy run against them; checks on what loaded, what Claude called and what it said stay live-only.
+scenario_checks = true
+# A typo in [tool.codehealth] makes both calls fail with CH003.
+
+[[step]]
+mcp = { tool = "code_health_review", arguments = {} }
+expect_tool_error = true
+
+[[step]]
+mcp = { tool = "list_hotspots", arguments = {} }
+expect_tool_error = true
